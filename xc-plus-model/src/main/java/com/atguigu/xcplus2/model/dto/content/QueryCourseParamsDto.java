@@ -1,20 +1,22 @@
 package com.atguigu.xcplus2.model.dto.content;
 
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 import lombok.ToString;
 
-/**
- * 查询课程参数
- */
+@ApiModel(description = "查询课程参数")
 @Data
 @ToString
 public class QueryCourseParamsDto {
 
-    //审核状态
-    private String auditStatus;
-    //课程名称
+    @ApiModelProperty("课程名称")
     private String courseName;
-    //发布状态
+
+    @ApiModelProperty("审核状态")
+    private String auditStatus;
+
+    @ApiModelProperty("发布状态")
     private String publishStatus;
 
 }

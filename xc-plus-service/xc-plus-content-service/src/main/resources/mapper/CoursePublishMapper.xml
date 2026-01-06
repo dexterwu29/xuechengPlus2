@@ -5,37 +5,38 @@
 <mapper namespace="com.atguigu.xcplus2.content.mapper.CoursePublishMapper">
 
     <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.content.CoursePublish">
-            <id property="id" column="id" />
-            <result property="company_id" column="company_id" />
-            <result property="company_name" column="company_name" />
-            <result property="name" column="name" />
-            <result property="users" column="users" />
-            <result property="tags" column="tags" />
-            <result property="username" column="username" />
-            <result property="mt" column="mt" />
-            <result property="mt_name" column="mt_name" />
-            <result property="st" column="st" />
-            <result property="st_name" column="st_name" />
-            <result property="grade" column="grade" />
-            <result property="teachmode" column="teachmode" />
-            <result property="pic" column="pic" />
-            <result property="description" column="description" />
-            <result property="market" column="market" />
-            <result property="teachplan" column="teachplan" />
-            <result property="teachers" column="teachers" />
-            <result property="create_date" column="create_date" />
-            <result property="online_date" column="online_date" />
-            <result property="offline_date" column="offline_date" />
-            <result property="status" column="status" />
-            <result property="remark" column="remark" />
-            <result property="charge" column="charge" />
-            <result property="price" column="price" />
-            <result property="original_price" column="original_price" />
-            <result property="valid_days" column="valid_days" />
+        <id property="id" column="id"/>
+        <result property="companyId" column="company_id"/>
+        <result property="companyName" column="company_name"/>
+        <result property="name" column="name"/>
+        <result property="users" column="users"/>
+        <result property="tags" column="tags"/>
+        <result property="username" column="username"/>
+        <result property="mt" column="mt"/>
+        <result property="mtName" column="mt_name"/>
+        <result property="st" column="st"/>
+        <result property="stName" column="st_name"/>
+        <result property="grade" column="grade"/>
+        <result property="teachmode" column="teachmode"/>
+        <result property="pic" column="pic"/>
+        <result property="description" column="description"/>
+        <result property="market" column="market"/>
+        <result property="teachplan" column="teachplan"/>
+        <result property="teachers" column="teachers"/>
+        <result property="createDate" column="create_date"/>
+        <result property="onlineDate" column="online_date"/>
+        <result property="offlineDate" column="offline_date"/>
+        <result property="status" column="status"/>
+        <result property="remark" column="remark"/>
+        <result property="charge" column="charge"/>
+        <result property="price" column="price"/>
+        <result property="originalPrice" column="original_price"/>
+        <result property="validDays" column="valid_days"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,company_id,company_name,name,users,tags,
+        id
+        ,company_id,company_name,name,users,tags,
         username,mt,mt_name,st,st_name,
         grade,teachmode,pic,description,market,
         teachplan,teachers,create_date,online_date,offline_date,

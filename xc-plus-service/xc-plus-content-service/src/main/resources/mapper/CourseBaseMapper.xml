@@ -5,28 +5,29 @@
 <mapper namespace="com.atguigu.xcplus2.content.mapper.CourseBaseMapper">
 
     <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.content.CourseBase">
-            <id property="id" column="id" />
-            <result property="company_id" column="company_id" />
-            <result property="company_name" column="company_name" />
-            <result property="name" column="name" />
-            <result property="users" column="users" />
-            <result property="tags" column="tags" />
-            <result property="mt" column="mt" />
-            <result property="st" column="st" />
-            <result property="grade" column="grade" />
-            <result property="teachmode" column="teachmode" />
-            <result property="description" column="description" />
-            <result property="pic" column="pic" />
-            <result property="create_date" column="create_date" />
-            <result property="change_date" column="change_date" />
-            <result property="create_people" column="create_people" />
-            <result property="change_people" column="change_people" />
-            <result property="audit_status" column="audit_status" />
-            <result property="status" column="status" />
+        <id property="id" column="id"/>
+        <result property="companyId" column="company_id"/>
+        <result property="companyName" column="company_name"/>
+        <result property="name" column="name"/>
+        <result property="users" column="users"/>
+        <result property="tags" column="tags"/>
+        <result property="mt" column="mt"/>
+        <result property="st" column="st"/>
+        <result property="grade" column="grade"/>
+        <result property="teachmode" column="teachmode"/>
+        <result property="description" column="description"/>
+        <result property="pic" column="pic"/>
+        <result property="createDate" column="create_date"/>
+        <result property="changeDate" column="change_date"/>
+        <result property="createPeople" column="create_people"/>
+        <result property="changePeople" column="change_people"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="status" column="status"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,company_id,company_name,name,users,tags,
+        id
+        ,company_id,company_name,name,users,tags,
         mt,st,grade,teachmode,description,
         pic,create_date,change_date,create_people,change_people,
         audit_status,status

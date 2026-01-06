@@ -70,8 +70,8 @@
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="CourseBase" />
-                  <option name="tableName" value="course_base" />
+                  <option name="className" value="CoursePublishPre" />
+                  <option name="tableName" value="course_publish_pre" />
                 </TableUIInfo>
                 <TableUIInfo>
                   <option name="className" value="CourseCategory" />
@@ -82,12 +82,12 @@
                   <option name="tableName" value="course_market" />
                 </TableUIInfo>
                 <TableUIInfo>
-                  <option name="className" value="CoursePublish" />
-                  <option name="tableName" value="course_publish" />
+                  <option name="className" value="CourseBase" />
+                  <option name="tableName" value="course_base" />
                 </TableUIInfo>
                 <TableUIInfo>
-                  <option name="className" value="CoursePublishPre" />
-                  <option name="tableName" value="course_publish_pre" />
+                  <option name="className" value="CoursePublish" />
+                  <option name="tableName" value="course_publish" />
                 </TableUIInfo>
                 <TableUIInfo>
                   <option name="className" value="CourseTeacher" />
@@ -104,7 +104,6 @@
               </list>
             </option>
             <option name="templatesName" value="mybatis-plus3" />
-            <option name="useActualColumns" value="true" />
             <option name="useLombokPlugin" value="true" />
           </GenerateConfig>
         </option>

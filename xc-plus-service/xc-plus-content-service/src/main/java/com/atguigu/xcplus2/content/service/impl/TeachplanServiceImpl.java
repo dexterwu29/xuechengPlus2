@@ -1,19 +1,19 @@
 package com.atguigu.xcplus2.content.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.atguigu.xcplus2.model.entity.content.Teachplan;
-import com.atguigu.xcplus2.content.service.TeachplanService;
 import com.atguigu.xcplus2.content.mapper.TeachplanMapper;
+import com.atguigu.xcplus2.content.service.TeachplanService;
+import com.atguigu.xcplus2.model.entity.content.Teachplan;
+import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.stereotype.Service;
 
 /**
-* @author 15858
-* @description 针对表【teachplan(课程计划)】的数据库操作Service实现
-* @createDate 2026-01-06 18:43:30
-*/
+ * @author 15858
+ * @description 针对表【teachplan(课程计划)】的数据库操作Service实现
+ * @createDate 2026-01-06 18:43:30
+ */
 @Service
 public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan>
-    implements TeachplanService{
+        implements TeachplanService {
 
 }
 

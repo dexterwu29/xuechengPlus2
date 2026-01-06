@@ -5,17 +5,18 @@
 <mapper namespace="com.atguigu.xcplus2.content.mapper.CourseTeacherMapper">
 
     <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.content.CourseTeacher">
-            <id property="id" column="id" />
-            <result property="course_id" column="course_id" />
-            <result property="teacher_name" column="teacher_name" />
-            <result property="position" column="position" />
-            <result property="introduction" column="introduction" />
-            <result property="photograph" column="photograph" />
-            <result property="create_date" column="create_date" />
+        <id property="id" column="id"/>
+        <result property="courseId" column="course_id"/>
+        <result property="teacherName" column="teacher_name"/>
+        <result property="position" column="position"/>
+        <result property="introduction" column="introduction"/>
+        <result property="photograph" column="photograph"/>
+        <result property="createDate" column="create_date"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,course_id,teacher_name,position,introduction,photograph,
+        id
+        ,course_id,teacher_name,position,introduction,photograph,
         create_date
     </sql>
 </mapper>

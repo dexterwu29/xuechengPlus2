@@ -6,12 +6,28 @@ server:
 #微服务配置
 spring:
   application:
-    name: content-api
+    name: content-service
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://192.168.101.65:3306/itheima_xc_content?userUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai
     username: root
     password: mysql
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
 # 日志文件配置路径
 logging:
   config: classpath:log4j2-dev.xml
+# swagger 文档配置
+swagger:
+  title: "学成在线内容管理系统"
+  description: "内容系统管理系统对课程相关信息进行业务管理数据"
+  base-package: com.atguigu.xcplus2.content
+  enabled: true
+  version: 1.0.0
+# mybatis-plus配置
+mybatis-plus:
+  configuration:
+    #数据库下划线和实体类驼峰统一
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl

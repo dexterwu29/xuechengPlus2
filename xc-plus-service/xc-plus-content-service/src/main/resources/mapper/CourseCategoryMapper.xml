@@ -5,17 +5,18 @@
 <mapper namespace="com.atguigu.xcplus2.content.mapper.CourseCategoryMapper">
 
     <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.content.CourseCategory">
-            <id property="id" column="id" />
-            <result property="name" column="name" />
-            <result property="label" column="label" />
-            <result property="parentid" column="parentid" />
-            <result property="is_show" column="is_show" />
-            <result property="orderby" column="orderby" />
-            <result property="is_leaf" column="is_leaf" />
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="label" column="label"/>
+        <result property="parentid" column="parentid"/>
+        <result property="isShow" column="is_show"/>
+        <result property="orderby" column="orderby"/>
+        <result property="isLeaf" column="is_leaf"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,name,label,parentid,is_show,orderby,
+        id
+        ,name,label,parentid,is_show,orderby,
         is_leaf
     </sql>
 </mapper>

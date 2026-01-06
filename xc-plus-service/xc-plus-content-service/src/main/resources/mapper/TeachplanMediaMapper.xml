@@ -5,18 +5,19 @@
 <mapper namespace="com.atguigu.xcplus2.content.mapper.TeachplanMediaMapper">
 
     <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.content.TeachplanMedia">
-            <id property="id" column="id" />
-            <result property="media_id" column="media_id" />
-            <result property="teachplan_id" column="teachplan_id" />
-            <result property="course_id" column="course_id" />
-            <result property="media_fileName" column="media_fileName" />
-            <result property="create_date" column="create_date" />
-            <result property="create_people" column="create_people" />
-            <result property="change_people" column="change_people" />
+        <id property="id" column="id"/>
+        <result property="mediaId" column="media_id"/>
+        <result property="teachplanId" column="teachplan_id"/>
+        <result property="courseId" column="course_id"/>
+        <result property="mediaFilename" column="media_fileName"/>
+        <result property="createDate" column="create_date"/>
+        <result property="createPeople" column="create_people"/>
+        <result property="changePeople" column="change_people"/>
     </resultMap>
 
     <sql id="Base_Column_List">
-        id,media_id,teachplan_id,course_id,media_fileName,create_date,
+        id
+        ,media_id,teachplan_id,course_id,media_fileName,create_date,
         create_people,change_people
     </sql>
 </mapper>

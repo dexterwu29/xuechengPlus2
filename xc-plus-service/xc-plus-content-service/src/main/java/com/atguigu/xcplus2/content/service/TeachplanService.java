@@ -4,10 +4,10 @@ import com.atguigu.xcplus2.model.entity.content.Teachplan;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
-* @author 15858
-* @description 针对表【teachplan(课程计划)】的数据库操作Service
-* @createDate 2026-01-06 18:43:30
-*/
+ * @author 15858
+ * @description 针对表【teachplan(课程计划)】的数据库操作Service
+ * @createDate 2026-01-06 18:43:30
+ */
 public interface TeachplanService extends IService<Teachplan> {
 
 }
