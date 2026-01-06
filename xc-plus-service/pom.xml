@@ -14,6 +14,7 @@
     <packaging>pom</packaging>
     <modules>
         <module>xc-plus-content-service</module>
+        <module>xc-plus-system-service</module>
     </modules>
 
     <properties>

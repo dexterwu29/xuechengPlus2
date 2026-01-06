@@ -22,11 +22,13 @@
         <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
+            <scope> provided</scope>
         </dependency>
         <!-- MyBatis-Plus -->
         <dependency>
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-boot-starter</artifactId>
+            <scope> provided</scope>
             <exclusions>
                 <!-- 排除spring-boot-autoconfigure依赖，防止自动配置冲突 -->
                 <exclusion>
@@ -44,11 +46,13 @@
         <dependency>
             <groupId>com.spring4all</groupId>
             <artifactId>swagger-spring-boot-starter</artifactId>
+            <scope> provided</scope>
         </dependency>
         <!-- Validation -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+            <scope> provided</scope>
         </dependency>
     </dependencies>
 </project>
