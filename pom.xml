@@ -12,6 +12,7 @@
     <modules>
         <module>xc-plus-common</module>
         <module>xc-plus-service</module>
+        <module>xc-plus-model</module>
     </modules>
 
     <properties>
@@ -53,25 +54,36 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-            <!-- lombok，简化类的构建-->
+            <!-- Internal -->
+            <dependency>
+                <groupId>com.atguigu</groupId>
+                <artifactId>xc-plus-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.atguigu</groupId>
+                <artifactId>xc-plus-model</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- Lombok -->
             <dependency>
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>
                 <version>${org.projectlombok.version}</version>
             </dependency>
-            <!-- mySQL数据库驱动包管理 -->
+            <!-- MySQL -->
             <dependency>
                 <groupId>mysql</groupId>
                 <artifactId>mysql-connector-java</artifactId>
                 <version>${mysql-connector-java.version}</version>
             </dependency>
-            <!-- mybatis plus 集成Spring Boot启动器 -->
+            <!-- MyBatis Plus -->
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-boot-starter</artifactId>
                 <version>${mybatis-plus-boot-starter.version}</version>
             </dependency>
-            <!-- 分布式文件系统 minIO的客户端API包 -->
+            <!-- MinIO -->
             <dependency>
                 <groupId>io.minio</groupId>
                 <artifactId>minio</artifactId>
