@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.atguigu.xcplus2.system.mapper.DictionaryMapper">
+
+    <resultMap id="BaseResultMap" type="com.atguigu.xcplus2.model.entity.system.Dictionary">
+            <id property="id" column="id" />
+            <result property="name" column="name" />
+            <result property="code" column="code" />
+            <result property="itemValues" column="item_values" />
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,name,code,item_values
+    </sql>
+</mapper>

@@ -70,36 +70,8 @@
             <option name="tableUIInfoList">
               <list>
                 <TableUIInfo>
-                  <option name="className" value="CoursePublishPre" />
-                  <option name="tableName" value="course_publish_pre" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="CourseCategory" />
-                  <option name="tableName" value="course_category" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="CourseMarket" />
-                  <option name="tableName" value="course_market" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="CourseBase" />
-                  <option name="tableName" value="course_base" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="CoursePublish" />
-                  <option name="tableName" value="course_publish" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="CourseTeacher" />
-                  <option name="tableName" value="course_teacher" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="Teachplan" />
-                  <option name="tableName" value="teachplan" />
-                </TableUIInfo>
-                <TableUIInfo>
-                  <option name="className" value="TeachplanMedia" />
-                  <option name="tableName" value="teachplan_media" />
+                  <option name="className" value="Dictionary" />
+                  <option name="tableName" value="dictionary" />
                 </TableUIInfo>
               </list>
             </option>
