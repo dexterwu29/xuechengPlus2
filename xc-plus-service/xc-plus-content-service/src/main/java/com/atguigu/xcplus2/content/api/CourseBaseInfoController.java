@@ -21,7 +21,7 @@ public class CourseBaseInfoController {
     @Resource
     private CourseBaseService courseBaseService;
 
-    @ApiOperation("课程查询接口")
+    @ApiOperation("查询课程by分页条件")
     @PostMapping("/course/list")
     public PageResult<CourseBase> getCoursePage(PageParams pageParams, @RequestBody(required = false) QueryCourseParamsDto queryCourseParams) {
         return courseBaseService.queryCourseBaseList(pageParams, queryCourseParams);
@@ -35,13 +35,13 @@ public class CourseBaseInfoController {
         return courseBaseService.createCourseBase(companyId, addCourseDto);
     }
 
-    @ApiOperation("根据课程id查询课程基础信息")
+    @ApiOperation("查询课程by根据id")
     @GetMapping("/course/{courseId}")
     public CourseBase getCourseBaseById(@PathVariable Long courseId) {
         return courseBaseService.getCourseBaseInfo(courseId);
     }
 
-    @ApiOperation("修改课程基础信息")
+    @ApiOperation("修改课程")
     @PutMapping("/course")
     public CourseBase updateCourseBase(@RequestBody @Validated UpdateCourseDto updateCourseDto) {
         // 机构id，由于认证系统没有上线暂时硬编码

@@ -16,8 +16,6 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import javax.annotation.Resource;
-
 /**
  * @author 15858
  * @description 针对表【course_base(课程基本信息)】的数据库操作Service实现
@@ -26,9 +24,6 @@ import javax.annotation.Resource;
 @Service
 public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseBase>
         implements CourseBaseService {
-
-    @Resource
-    private CourseBaseMapper courseBaseMapper;
 
     @Override
     public PageResult<CourseBase> queryCourseBaseList(PageParams pageParams, QueryCourseParamsDto queryCourseParamsDto) {
@@ -47,7 +42,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         // 分页对象
         Page<CourseBase> page = new Page<>(pageParams.getPageNo(), pageParams.getPageSize());
         // 查询
-        Page<CourseBase> pageResult = courseBaseMapper.selectPage(page, queryWrapper);
+        Page<CourseBase> pageResult = baseMapper.selectPage(page, queryWrapper);
 
         return new PageResult<>(pageResult.getRecords(), pageResult.getTotal(), pageParams.getPageNo(), pageParams.getPageSize());
     }
@@ -67,7 +62,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         courseBase.setStatus("203001"); // 未发布
 
         // 插入课程基本信息
-        int insert = courseBaseMapper.insert(courseBase);
+        int insert = baseMapper.insert(courseBase);
         if (insert <= 0) {
             throw new RuntimeException("添加课程失败");
         }
@@ -78,14 +73,14 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
 
     @Override
     public CourseBase getCourseBaseInfo(Long courseId) {
-        return courseBaseMapper.selectById(courseId);
+        return baseMapper.selectById(courseId);
     }
 
     @Transactional
     @Override
     public CourseBase updateCourseBase(Long companyId, UpdateCourseDto updateCourseDto) {
         Long courseId = updateCourseDto.getId();
-        CourseBase courseBase = courseBaseMapper.selectById(courseId);
+        CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
             throw new RuntimeException("课程不存在");
         }
@@ -97,7 +92,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         courseBase.setChangePeople("1L"); // Mock
 
         // Update Base
-        courseBaseMapper.updateById(courseBase);
+        baseMapper.updateById(courseBase);
 
         return getCourseBaseInfo(courseId);
     }
@@ -105,7 +100,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
     @Transactional
     @Override
     public void deleteCourseBase(Long companyId, Long courseId) {
-        CourseBase courseBase = courseBaseMapper.selectById(courseId);
+        CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
             throw new RuntimeException("课程不存在");
         }
@@ -113,7 +108,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
             throw new RuntimeException("只能删除本机构的课程");
         }
         // Delete Base
-        courseBaseMapper.deleteById(courseId);
+        baseMapper.deleteById(courseId);
     }
 }
 
