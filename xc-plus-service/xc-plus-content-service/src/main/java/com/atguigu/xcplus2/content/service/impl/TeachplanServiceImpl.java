@@ -38,7 +38,7 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
      * @return
      */
     @Override
-    public java.util.List<TeachplanTreeVo> queryTeachplanTreeByTree(Long courseId) {
+    public List<TeachplanTreeVo> queryTeachplanByTree(Long courseId) {
         if (courseId == null || courseId <= 0) {
             return Collections.emptyList();
         }
@@ -179,7 +179,127 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
             }
         }
     }
+
+    @Override
+    public void moveUp(Long id) {
+        Teachplan plan = this.getById(id);
+        if (plan == null) {
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
+        }
+        List<Teachplan> siblings = this.lambdaQuery()
+                .eq(Teachplan::getCourseId, plan.getCourseId())
+                .eq(Teachplan::getParentid, plan.getParentid())
+                .orderByAsc(Teachplan::getOrderby)
+                .list();
+        if (siblings == null || siblings.isEmpty()) {
+            throw new MyBusinessException(ResultCodeEnum.DATA_NOT_FOUND, "兄弟节点不存在");
+        }
+        int index = -1;
+        for (int i = 0; i < siblings.size(); i++) {
+            if (Objects.equals(siblings.get(i).getId(), id)) {
+                index = i;
+                break;
+            }
+        }
+        if (index <= 0) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于顶部，无法上移");
+        }
+        Teachplan prev = siblings.get(index - 1);
+        Teachplan curr = siblings.get(index);
+        Integer prevOrder = prev.getOrderby() == null ? 0 : prev.getOrderby();
+        Integer currOrder = curr.getOrderby() == null ? 0 : curr.getOrderby();
+        prev.setOrderby(currOrder);
+        curr.setOrderby(prevOrder);
+        int n1 = baseMapper.updateById(prev);
+        int n2 = baseMapper.updateById(curr);
+        if (n1 <= 0 || n2 <= 0) {
+            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "上移动作失败");
+        }
+    }
+
+    @Override
+    public void moveDown(Long id) {
+        Teachplan plan = this.getById(id);
+        if (plan == null) {
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
+        }
+        List<Teachplan> siblings = this.lambdaQuery()
+                .eq(Teachplan::getCourseId, plan.getCourseId())
+                .eq(Teachplan::getParentid, plan.getParentid())
+                .orderByAsc(Teachplan::getOrderby)
+                .list();
+        if (siblings == null || siblings.isEmpty()) {
+            throw new MyBusinessException(ResultCodeEnum.DATA_NOT_FOUND, "兄弟节点不存在");
+        }
+        int index = -1;
+        for (int i = 0; i < siblings.size(); i++) {
+            if (Objects.equals(siblings.get(i).getId(), id)) {
+                index = i;
+                break;
+            }
+        }
+        if (index == -1 || index >= siblings.size() - 1) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于底部，无法下移");
+        }
+        Teachplan next = siblings.get(index + 1);
+        Teachplan curr = siblings.get(index);
+        Integer nextOrder = next.getOrderby() == null ? 0 : next.getOrderby();
+        Integer currOrder = curr.getOrderby() == null ? 0 : curr.getOrderby();
+        next.setOrderby(currOrder);
+        curr.setOrderby(nextOrder);
+        int n1 = baseMapper.updateById(next);
+        int n2 = baseMapper.updateById(curr);
+        if (n1 <= 0 || n2 <= 0) {
+            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "下移动作失败");
+        }
+    }
+
+    @Override
+    public void deleteTeachplan(Long id, Long operatorId) {
+        if (operatorId == null || operatorId <= 0) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "没有删除权限");
+        }
+        Teachplan plan = this.getById(id);
+        if (plan == null) {
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
+        }
+        Long courseId = plan.getCourseId();
+        List<Teachplan> plans = this.lambdaQuery().eq(Teachplan::getCourseId, courseId).list();
+        Map<Long, List<Teachplan>> childrenMap = new HashMap<>();
+        for (Teachplan p : plans) {
+            childrenMap.computeIfAbsent(p.getParentid(), k -> new ArrayList<>()).add(p);
+        }
+        // 收集子孙id
+        List<Long> ids = new ArrayList<>();
+        Deque<Long> stack = new ArrayDeque<>();
+        stack.push(id);
+        while (!stack.isEmpty()) {
+            Long pid = stack.pop();
+            ids.add(pid);
+            List<Teachplan> children = childrenMap.get(pid);
+            if (children != null) {
+                for (Teachplan c : children) {
+                    stack.push(c.getId());
+                }
+            }
+        }
+        if (!ids.isEmpty()) {
+            // 删除媒资
+            teachplanMediaMapper.delete(new LambdaQueryWrapper<TeachplanMedia>().in(TeachplanMedia::getTeachplanId, ids));
+            // 删除计划
+            baseMapper.deleteBatchIds(ids);
+        }
+        // 规整剩余兄弟排序（可选）
+        List<Teachplan> siblings = this.lambdaQuery()
+                .eq(Teachplan::getCourseId, courseId)
+                .eq(Teachplan::getParentid, plan.getParentid())
+                .orderByAsc(Teachplan::getOrderby)
+                .list();
+        int order = 1;
+        for (Teachplan s : siblings) {
+            s.setOrderby(order++);
+            baseMapper.updateById(s);
+        }
+    }
 }
-
-
 

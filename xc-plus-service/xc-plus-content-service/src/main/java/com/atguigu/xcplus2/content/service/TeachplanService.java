@@ -20,7 +20,7 @@ public interface TeachplanService extends IService<Teachplan> {
      * @param courseId 课程ID
      * @return 树节点列表
      */
-    List<TeachplanTreeVo> queryTeachplanTreeByTree(Long courseId);
+    List<TeachplanTreeVo> queryTeachplanByTree(Long courseId);
 
     /**
      * 课程计划创建或修改
@@ -28,4 +28,26 @@ public interface TeachplanService extends IService<Teachplan> {
      * @param dto 保存请求
      */
     void saveTeachplan(TeachplanSaveDto dto);
+
+    /**
+     * 课程计划上移
+     *
+     * @param id 教学计划ID
+     */
+    void moveUp(Long id);
+
+    /**
+     * 课程计划下移
+     *
+     * @param id 教学计划ID
+     */
+    void moveDown(Long id);
+
+    /**
+     * 删除课程计划（章/节），级联删除子节点与媒资
+     *
+     * @param id         教学计划ID
+     * @param operatorId 执行者ID（做简单鉴权）
+     */
+    void deleteTeachplan(Long id, Long operatorId);
 }
