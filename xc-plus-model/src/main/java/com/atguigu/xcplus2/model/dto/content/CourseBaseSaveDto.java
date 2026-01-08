@@ -13,9 +13,9 @@ import javax.validation.constraints.Size;
 /**
  * 保存课程DTO（新增/修改）
  */
+@ApiModel(value = "CourseBaseSaveDto", description = "保存课程信息（新增或修改）")
 @Data
-@ApiModel(value = "SaveCourseDto", description = "保存课程信息（新增或修改）")
-public class SaveCourseDto {
+public class CourseBaseSaveDto {
 
     @ApiModelProperty(value = "课程id", required = true)
     @Null(message = "新增课程不需要指定id", groups = ValidationGroups.Insert.class)

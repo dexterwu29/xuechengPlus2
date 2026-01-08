@@ -9,9 +9,9 @@ import com.atguigu.xcplus2.content.mapper.CourseBaseMapper;
 import com.atguigu.xcplus2.content.mapper.CourseCategoryMapper;
 import com.atguigu.xcplus2.content.mapper.CourseMarketMapper;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
-import com.atguigu.xcplus2.model.dto.content.CourseBaseInfoDto;
-import com.atguigu.xcplus2.model.dto.content.QueryCourseParamsDto;
-import com.atguigu.xcplus2.model.dto.content.SaveCourseDto;
+import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
+import com.atguigu.xcplus2.model.dto.content.CourseBaseQueryParams;
+import com.atguigu.xcplus2.model.dto.content.CourseBaseSaveDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import com.atguigu.xcplus2.model.entity.content.CourseCategory;
 import com.atguigu.xcplus2.model.entity.content.CourseMarket;
@@ -40,17 +40,17 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
     private CourseCategoryMapper courseCategoryMapper;
 
     @Override
-    public PageResult<CourseBase> queryCourseBaseList(PageParams pageParams, QueryCourseParamsDto queryCourseParamsDto) {
+    public PageResult<CourseBase> queryCourseBaseList(PageParams pageParams, CourseBaseQueryParams courseBaseQueryParams) {
         // 构建查询条件
         LambdaQueryWrapper<CourseBase> queryWrapper = new LambdaQueryWrapper<>();
 
-        if (queryCourseParamsDto != null) {
+        if (courseBaseQueryParams != null) {
             // 模糊查询课程名称
-            queryWrapper.like(StrUtil.isNotBlank(queryCourseParamsDto.getCourseName()), CourseBase::getName, queryCourseParamsDto.getCourseName());
+            queryWrapper.like(StrUtil.isNotBlank(courseBaseQueryParams.getCourseName()), CourseBase::getName, courseBaseQueryParams.getCourseName());
             // 审核状态
-            queryWrapper.eq(StrUtil.isNotBlank(queryCourseParamsDto.getAuditStatus()), CourseBase::getAuditStatus, queryCourseParamsDto.getAuditStatus());
+            queryWrapper.eq(StrUtil.isNotBlank(courseBaseQueryParams.getAuditStatus()), CourseBase::getAuditStatus, courseBaseQueryParams.getAuditStatus());
             // 发布状态
-            queryWrapper.eq(StrUtil.isNotBlank(queryCourseParamsDto.getPublishStatus()), CourseBase::getStatus, queryCourseParamsDto.getPublishStatus());
+            queryWrapper.eq(StrUtil.isNotBlank(courseBaseQueryParams.getPublishStatus()), CourseBase::getStatus, courseBaseQueryParams.getPublishStatus());
         }
 
         // 分页对象
@@ -63,12 +63,12 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
 
     @Transactional
     @Override
-    public CourseBaseInfoDto createCourseBase(Long companyId, SaveCourseDto saveCourseDto) {
+    public CourseBaseInfoVo createCourseBase(Long companyId, CourseBaseSaveDto courseBaseSaveDto) {
         // 1. 参数校验（必须前置）
-        checkCourseMarket(saveCourseDto.getCharge(), saveCourseDto.getPrice());
+        checkCourseMarket(courseBaseSaveDto.getCharge(), courseBaseSaveDto.getPrice());
         // 2. 向课程信息表course_base中添加数据
         CourseBase courseBase = new CourseBase();
-        BeanUtils.copyProperties(saveCourseDto, courseBase);
+        BeanUtils.copyProperties(courseBaseSaveDto, courseBase);
         // 设置默认属性
         courseBase.setCompanyId(companyId);
         courseBase.setCompanyName("MOCK_COMPANY"); // Mock，实际应从机构服务查询
@@ -84,7 +84,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
 
         // 3. 向课程营销表course_market中添加数据
         CourseMarket courseMarket = new CourseMarket();
-        BeanUtils.copyProperties(saveCourseDto, courseMarket);
+        BeanUtils.copyProperties(courseBaseSaveDto, courseMarket);
         courseMarket.setId(courseBase.getId());
         saveCourseMarket(courseMarket);
 
@@ -105,7 +105,7 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
     }
 
     @Override
-    public CourseBaseInfoDto getCourseBaseInfo(Long courseId) {
+    public CourseBaseInfoVo getCourseBaseInfo(Long courseId) {
         // 1. 查询课程基本信息
         CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
@@ -116,33 +116,33 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         CourseMarket courseMarket = courseMarketMapper.selectById(courseId);
 
         // 3. 组装结果
-        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
-        BeanUtils.copyProperties(courseBase, courseBaseInfoDto);
+        CourseBaseInfoVo courseBaseInfoVo = new CourseBaseInfoVo();
+        BeanUtils.copyProperties(courseBase, courseBaseInfoVo);
         if (courseMarket != null) {
-            BeanUtils.copyProperties(courseMarket, courseBaseInfoDto);
+            BeanUtils.copyProperties(courseMarket, courseBaseInfoVo);
         }
 
         // 4. 查询分类名称（大分类、小分类）
         // 4.1 查询大分类
         CourseCategory mtCategory = courseCategoryMapper.selectById(courseBase.getMt());
         if (mtCategory != null) {
-            courseBaseInfoDto.setMtName(mtCategory.getName());
+            courseBaseInfoVo.setMtName(mtCategory.getName());
         }
         // 4.2 查询小分类
         CourseCategory stCategory = courseCategoryMapper.selectById(courseBase.getSt());
         if (stCategory != null) {
-            courseBaseInfoDto.setStName(stCategory.getName());
+            courseBaseInfoVo.setStName(stCategory.getName());
         }
 
-        return courseBaseInfoDto;
+        return courseBaseInfoVo;
     }
 
     @Transactional
     @Override
-    public CourseBaseInfoDto updateCourseBase(Long companyId, SaveCourseDto saveCourseDto) {
-        Long courseId = saveCourseDto.getId();
+    public CourseBaseInfoVo updateCourseBase(Long companyId, CourseBaseSaveDto courseBaseSaveDto) {
+        Long courseId = courseBaseSaveDto.getId();
         // 1. 参数校验（必须前置）
-        checkCourseMarket(saveCourseDto.getCharge(), saveCourseDto.getPrice());
+        checkCourseMarket(courseBaseSaveDto.getCharge(), courseBaseSaveDto.getPrice());
         // 2. 业务校验
         CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
@@ -153,13 +153,13 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         }
 
         // 3. 更新课程基本信息
-        BeanUtils.copyProperties(saveCourseDto, courseBase);
+        BeanUtils.copyProperties(courseBaseSaveDto, courseBase);
         courseBase.setChangePeople("2L"); // Mock
         baseMapper.updateById(courseBase);
 
         // 4. 更新课程营销信息
         CourseMarket courseMarket = new CourseMarket();
-        BeanUtils.copyProperties(saveCourseDto, courseMarket);
+        BeanUtils.copyProperties(courseBaseSaveDto, courseMarket);
         courseMarket.setId(courseId);
         saveCourseMarket(courseMarket);
 

@@ -1,54 +1,43 @@
 package com.atguigu.xcplus2.model.entity.content;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.time.LocalDateTime;
+import java.util.Date;
 
-/**
- *
- * @TableName teachplan_media
- */
+@ApiModel(value = "TeachplanMedia", description = "教学计划媒资关系实体")
 @TableName(value = "teachplan_media")
 @Data
 public class TeachplanMedia implements Serializable {
     @TableField(exist = false)
     private static final long serialVersionUID = 1L;
-    /**
-     * 主键
-     */
+
     @TableId(type = IdType.AUTO)
+    @ApiModelProperty(value = "记录ID")
     private Long id;
-    /**
-     * 媒资文件id
-     */
+
+    @ApiModelProperty(value = "媒资文件ID")
     private String mediaId;
-    /**
-     * 课程计划标识
-     */
+
+    @ApiModelProperty(value = "教学计划ID")
     private Long teachplanId;
-    /**
-     * 课程标识
-     */
+
+    @ApiModelProperty(value = "课程ID")
     private Long courseId;
-    /**
-     * 媒资文件原始名称
-     */
+
+    @ApiModelProperty(value = "媒资文件名称")
     private String mediaFilename;
-    /**
-     *
-     */
-    private LocalDateTime createDate;
-    /**
-     * 创建人
-     */
+
+    @ApiModelProperty(value = "创建时间")
+    @TableField(fill = FieldFill.INSERT)
+    private Date createDate;
+
+    @ApiModelProperty(value = "创建人")
     private String createPeople;
-    /**
-     * 修改人
-     */
+
+    @ApiModelProperty(value = "修改人")
     private String changePeople;
 }

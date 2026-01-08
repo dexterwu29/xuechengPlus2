@@ -2,8 +2,7 @@ package com.atguigu.xcplus2.content.api;
 
 import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
-import com.atguigu.xcplus2.model.dto.content.CourseBaseInfoDto;
-import com.atguigu.xcplus2.model.dto.content.SaveCourseDto;
+import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,11 +46,11 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testCreateCourseBase() throws Exception {
-        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
-        courseBaseInfoDto.setId(1L);
-        courseBaseInfoDto.setName("New Course");
+        CourseBaseInfoVo courseBaseInfoVo = new CourseBaseInfoVo();
+        courseBaseInfoVo.setId(1L);
+        courseBaseInfoVo.setName("New Course");
 
-        when(courseBaseService.createCourseBase(anyLong(), any())).thenReturn(courseBaseInfoDto);
+        when(courseBaseService.createCourseBase(anyLong(), any())).thenReturn(courseBaseInfoVo);
 
         // Valid JSON adhering to JSR303 constraints
         String validJson = "{" +
@@ -74,11 +73,11 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testGetCourseBaseById() throws Exception {
-        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
-        courseBaseInfoDto.setId(1L);
-        courseBaseInfoDto.setName("Test Course");
+        CourseBaseInfoVo courseBaseInfoVo = new CourseBaseInfoVo();
+        courseBaseInfoVo.setId(1L);
+        courseBaseInfoVo.setName("Test Course");
 
-        when(courseBaseService.getCourseBaseInfo(anyLong())).thenReturn(courseBaseInfoDto);
+        when(courseBaseService.getCourseBaseInfo(anyLong())).thenReturn(courseBaseInfoVo);
 
         mockMvc.perform(get("/course/1")
                         .accept(MediaType.APPLICATION_JSON))
@@ -87,11 +86,11 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testUpdateCourseBase() throws Exception {
-        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
-        courseBaseInfoDto.setId(1L);
-        courseBaseInfoDto.setName("Updated Course");
+        CourseBaseInfoVo courseBaseInfoVo = new CourseBaseInfoVo();
+        courseBaseInfoVo.setId(1L);
+        courseBaseInfoVo.setName("Updated Course");
 
-        when(courseBaseService.updateCourseBase(anyLong(), any())).thenReturn(courseBaseInfoDto);
+        when(courseBaseService.updateCourseBase(anyLong(), any())).thenReturn(courseBaseInfoVo);
 
         String validJson = "{" +
                 "\"id\":1," +

@@ -1,4 +1,4 @@
-package com.atguigu.xcplus2.model.dto.content;
+package com.atguigu.xcplus2.model.vo.content;
 
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import io.swagger.annotations.ApiModel;
@@ -7,12 +7,12 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * 课程基本信息DTO（包含课程基本信息+营销信息）
+ * 课程基本信息VO（包含课程基本信息+营销信息）
  */
+@ApiModel(value = "CourseBaseInfoVo", description = "课程详细信息")
 @Data
 @EqualsAndHashCode(callSuper = true)
-@ApiModel(value = "CourseBaseInfoDto", description = "课程详细信息")
-public class CourseBaseInfoDto extends CourseBase {
+public class CourseBaseInfoVo extends CourseBase {
 
     @ApiModelProperty(value = "收费规则，对应数据字典")
     private String charge;

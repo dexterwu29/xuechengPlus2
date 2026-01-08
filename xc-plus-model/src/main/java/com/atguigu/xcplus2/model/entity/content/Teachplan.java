@@ -1,87 +1,69 @@
 package com.atguigu.xcplus2.model.entity.content;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.*;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.Date;
 
-/**
- * 课程计划
- *
- * @TableName teachplan
- */
+@ApiModel(value = "Teachplan", description = "课程教学计划实体")
 @TableName(value = "teachplan")
 @Data
 public class Teachplan implements Serializable {
     @TableField(exist = false)
     private static final long serialVersionUID = 1L;
-    /**
-     *
-     */
+
+    @ApiModelProperty(value = "教学计划ID")
     @TableId(type = IdType.AUTO)
     private Long id;
-    /**
-     * 课程计划名称
-     */
+
+    @ApiModelProperty(value = "教学计划名称")
     private String pname;
-    /**
-     * 课程计划父级Id
-     */
+
+    @ApiModelProperty(value = "父节点ID")
     private Long parentid;
-    /**
-     * 层级，分为1、2、3级
-     */
+
+    @ApiModelProperty(value = "层级：1章、2节、3小节")
     private Integer grade;
-    /**
-     * 课程类型:1视频、2文档
-     */
+
+    @ApiModelProperty(value = "媒资类型：1视频、2文档")
     private String mediaType;
-    /**
-     * 开始直播时间
-     */
+
+    @ApiModelProperty(value = "开始时间")
     private LocalDateTime startTime;
-    /**
-     * 直播结束时间
-     */
+
+    @ApiModelProperty(value = "结束时间")
     private LocalDateTime endTime;
-    /**
-     * 章节及课程时介绍
-     */
+
+    @ApiModelProperty(value = "描述：章节及课程时介绍")
     private String description;
-    /**
-     * 时长，单位时:分:秒
-     */
+
+    @ApiModelProperty(value = "时长，单位时:分:秒")
     private String timelength;
-    /**
-     * 排序字段
-     */
+
+    @ApiModelProperty(value = "排序字段")
     private Integer orderby;
-    /**
-     * 课程标识
-     */
+
+    @ApiModelProperty(value = "课程ID")
     private Long courseId;
-    /**
-     * 课程发布标识
-     */
+
+    @ApiModelProperty(value = "课程发布ID")
     private Long coursePubId;
-    /**
-     * 状态（1正常  0删除）
-     */
+
+    @ApiModelProperty(value = "状态：1正常 0删除")
     private Integer status;
-    /**
-     * 是否支持试学或预览（试看）
-     */
+
+    @ApiModelProperty(value = "是否支持试学或预览（试看）")
     private String isPreview;
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createDate;
-    /**
-     * 修改时间
-     */
-    private LocalDateTime changeDate;
+
+    @ApiModelProperty(value = "创建时间")
+    @TableField(fill = FieldFill.INSERT)
+    private Date createDate;
+
+    @ApiModelProperty(value = "修改时间")
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private Date changeDate;
 }
