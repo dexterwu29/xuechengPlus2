@@ -1,7 +1,10 @@
 package com.atguigu.xcplus2.content.service;
 
+import com.atguigu.xcplus2.model.dto.content.CourseTeacherSaveDto;
 import com.atguigu.xcplus2.model.entity.content.CourseTeacher;
 import com.baomidou.mybatisplus.extension.service.IService;
+
+import java.util.List;
 
 /**
  * @author 15858
@@ -10,4 +13,26 @@ import com.baomidou.mybatisplus.extension.service.IService;
  */
 public interface CourseTeacherService extends IService<CourseTeacher> {
 
+    /**
+     * 按课程查询教师列表
+     */
+    List<CourseTeacher> listByCourse(Long courseId);
+
+    /**
+     * 新增课程教师（课程未提交状态才允许）
+     */
+    void createTeacher(CourseTeacherSaveDto dto);
+
+    /**
+     * 修改课程教师（课程未提交状态才允许）
+     */
+    void updateTeacher(CourseTeacherSaveDto dto);
+
+    /**
+     * 按课程删除指定教师（课程未提交状态才允许）
+     *
+     * @param courseId 课程ID
+     * @param id       教师记录ID
+     */
+    void deleteTeacher(Long courseId, Long id);
 }

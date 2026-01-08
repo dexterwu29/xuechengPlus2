@@ -50,11 +50,11 @@ public interface CourseBaseService extends IService<CourseBase> {
      */
     CourseBaseInfoVo updateCourseBase(Long companyId, CourseBaseSaveDto courseBaseSaveDto);
 
+
     /**
-     * 删除课程
+     * 删除课程（未提交状态下，级联删除计划/媒资/教师/营销/基本信息）
      *
-     * @param companyId 机构id
-     * @param courseId  课程id
+     * @param courseId 课程id
      */
-    void deleteCourseBase(Long companyId, Long courseId);
+    void deleteCourse(Long courseId);
 }

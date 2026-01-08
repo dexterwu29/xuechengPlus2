@@ -3,10 +3,12 @@ package com.atguigu.xcplus2.content.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.atguigu.xcplus2.common.exception.MyBusinessException;
 import com.atguigu.xcplus2.common.exception.ResultCodeEnum;
+import com.atguigu.xcplus2.content.mapper.CourseBaseMapper;
 import com.atguigu.xcplus2.content.mapper.TeachplanMapper;
 import com.atguigu.xcplus2.content.mapper.TeachplanMediaMapper;
 import com.atguigu.xcplus2.content.service.TeachplanService;
 import com.atguigu.xcplus2.model.dto.content.TeachplanSaveDto;
+import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import com.atguigu.xcplus2.model.entity.content.Teachplan;
 import com.atguigu.xcplus2.model.entity.content.TeachplanMedia;
 import com.atguigu.xcplus2.model.vo.content.TeachplanTreeVo;
@@ -30,6 +32,9 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
 
     @Resource
     private TeachplanMediaMapper teachplanMediaMapper;
+
+    @Resource
+    private CourseBaseMapper courseBaseMapper;
 
     /**
      * 查询课程教学计划，树形结构
@@ -182,43 +187,15 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
 
     @Override
     public void moveUp(Long id) {
-        Teachplan plan = this.getById(id);
-        if (plan == null) {
-            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
-        }
-        List<Teachplan> siblings = this.lambdaQuery()
-                .eq(Teachplan::getCourseId, plan.getCourseId())
-                .eq(Teachplan::getParentid, plan.getParentid())
-                .orderByAsc(Teachplan::getOrderby)
-                .list();
-        if (siblings == null || siblings.isEmpty()) {
-            throw new MyBusinessException(ResultCodeEnum.DATA_NOT_FOUND, "兄弟节点不存在");
-        }
-        int index = -1;
-        for (int i = 0; i < siblings.size(); i++) {
-            if (Objects.equals(siblings.get(i).getId(), id)) {
-                index = i;
-                break;
-            }
-        }
-        if (index <= 0) {
-            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于顶部，无法上移");
-        }
-        Teachplan prev = siblings.get(index - 1);
-        Teachplan curr = siblings.get(index);
-        Integer prevOrder = prev.getOrderby() == null ? 0 : prev.getOrderby();
-        Integer currOrder = curr.getOrderby() == null ? 0 : curr.getOrderby();
-        prev.setOrderby(currOrder);
-        curr.setOrderby(prevOrder);
-        int n1 = baseMapper.updateById(prev);
-        int n2 = baseMapper.updateById(curr);
-        if (n1 <= 0 || n2 <= 0) {
-            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "上移动作失败");
-        }
+        move(id, true);
     }
 
     @Override
     public void moveDown(Long id) {
+        move(id, false);
+    }
+
+    private void move(Long id, boolean up) {
         Teachplan plan = this.getById(id);
         if (plan == null) {
             throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
@@ -238,19 +215,23 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
                 break;
             }
         }
-        if (index == -1 || index >= siblings.size() - 1) {
+        int target = up ? index - 1 : index + 1;
+        if (index < 0 || target < 0) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于顶部，无法上移");
+        }
+        if (target >= siblings.size()) {
             throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于底部，无法下移");
         }
-        Teachplan next = siblings.get(index + 1);
-        Teachplan curr = siblings.get(index);
-        Integer nextOrder = next.getOrderby() == null ? 0 : next.getOrderby();
-        Integer currOrder = curr.getOrderby() == null ? 0 : curr.getOrderby();
-        next.setOrderby(currOrder);
-        curr.setOrderby(nextOrder);
-        int n1 = baseMapper.updateById(next);
-        int n2 = baseMapper.updateById(curr);
+        Teachplan a = siblings.get(index);
+        Teachplan b = siblings.get(target);
+        Integer ao = a.getOrderby() == null ? 0 : a.getOrderby();
+        Integer bo = b.getOrderby() == null ? 0 : b.getOrderby();
+        a.setOrderby(bo);
+        b.setOrderby(ao);
+        int n1 = baseMapper.updateById(a);
+        int n2 = baseMapper.updateById(b);
         if (n1 <= 0 || n2 <= 0) {
-            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "下移动作失败");
+            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, up ? "上移动作失败" : "下移动作失败");
         }
     }
 
@@ -263,13 +244,28 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
         if (plan == null) {
             throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
         }
+        // PDF要求：课程未提交方可删除
+        CourseBase courseBase = courseBaseMapper.selectById(plan.getCourseId());
+        if (courseBase == null) {
+            throw new MyBusinessException(ResultCodeEnum.DATA_NOT_FOUND, "课程不存在");
+        }
+        if (!"202002".equals(courseBase.getAuditStatus())) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "课程不是“未提交”状态，禁止删除教学计划");
+        }
         Long courseId = plan.getCourseId();
         List<Teachplan> plans = this.lambdaQuery().eq(Teachplan::getCourseId, courseId).list();
         Map<Long, List<Teachplan>> childrenMap = new HashMap<>();
         for (Teachplan p : plans) {
             childrenMap.computeIfAbsent(p.getParentid(), k -> new ArrayList<>()).add(p);
         }
-        // 收集子孙id
+        // 规则：若为章，必须无子节
+        if (Objects.equals(plan.getGrade(), 1)) {
+            List<Teachplan> children = childrenMap.get(plan.getId());
+            if (children != null && !children.isEmpty()) {
+                throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "该章存在子节，无法删除");
+            }
+        }
+        // 收集待删除的id（节需删除其子小节与媒资）
         List<Long> ids = new ArrayList<>();
         Deque<Long> stack = new ArrayDeque<>();
         stack.push(id);
@@ -302,4 +298,3 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
         }
     }
 }
-

@@ -5,16 +5,12 @@ import com.atguigu.xcplus2.common.exception.MyBusinessException;
 import com.atguigu.xcplus2.common.exception.ResultCodeEnum;
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
-import com.atguigu.xcplus2.content.mapper.CourseBaseMapper;
-import com.atguigu.xcplus2.content.mapper.CourseCategoryMapper;
-import com.atguigu.xcplus2.content.mapper.CourseMarketMapper;
+import com.atguigu.xcplus2.content.mapper.*;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
-import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
 import com.atguigu.xcplus2.model.dto.content.CourseBaseQueryParams;
 import com.atguigu.xcplus2.model.dto.content.CourseBaseSaveDto;
-import com.atguigu.xcplus2.model.entity.content.CourseBase;
-import com.atguigu.xcplus2.model.entity.content.CourseCategory;
-import com.atguigu.xcplus2.model.entity.content.CourseMarket;
+import com.atguigu.xcplus2.model.entity.content.*;
+import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
@@ -38,6 +34,15 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
 
     @Resource
     private CourseCategoryMapper courseCategoryMapper;
+
+    @Resource
+    private TeachplanMapper teachplanMapper;
+
+    @Resource
+    private TeachplanMediaMapper teachplanMediaMapper;
+
+    @Resource
+    private CourseTeacherMapper courseTeacherMapper;
 
     @Override
     public PageResult<CourseBase> queryCourseBaseList(PageParams pageParams, CourseBaseQueryParams courseBaseQueryParams) {
@@ -167,22 +172,6 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         return getCourseBaseInfo(courseId);
     }
 
-    @Transactional
-    @Override
-    public void deleteCourseBase(Long companyId, Long courseId) {
-        CourseBase courseBase = baseMapper.selectById(courseId);
-        if (courseBase == null) {
-            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND);
-        }
-        if (!companyId.equals(courseBase.getCompanyId())) {
-            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED);
-        }
-        // 删除 Base
-        baseMapper.deleteById(courseId);
-        // 删除 Market
-        courseMarketMapper.deleteById(courseId);
-    }
-
     // 保存营销信息逻辑
     private void saveCourseMarket(CourseMarket courseMarket) {
         // Check if exists
@@ -202,6 +191,38 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
                 throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR);
             }
         }
+    }
+
+    @Transactional
+    @Override
+    public void deleteCourse(Long courseId) {
+        // 1. 获取课程信息
+        CourseBase courseBase = baseMapper.selectById(courseId);
+        if (courseBase == null) {
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND);
+        }
+        // 硬编码鉴权：仅允许指定机构执行删除
+        Long operatorCompanyId = 1232141425L;
+        if (!operatorCompanyId.equals(courseBase.getCompanyId())) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "没有删除权限");
+        }
+        // 2. 仅未提交状态允许删除整课
+        if (!"202002".equals(courseBase.getAuditStatus())) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "课程未提交状态方可删除");
+        }
+        // 3.1 删除课程计划媒资（按courseId）
+        teachplanMediaMapper.delete(new LambdaQueryWrapper<TeachplanMedia>()
+                .eq(TeachplanMedia::getCourseId, courseId));
+        // 3.2 删除课程计划（按courseId）
+        teachplanMapper.delete(new LambdaQueryWrapper<Teachplan>()
+                .eq(Teachplan::getCourseId, courseId));
+        // 3.3 删除课程教师（按courseId）
+        courseTeacherMapper.delete(new LambdaQueryWrapper<CourseTeacher>()
+                .eq(CourseTeacher::getCourseId, courseId));
+        // 3.4 删除营销
+        courseMarketMapper.deleteById(courseId);
+        // 3.5 删除基本信息
+        baseMapper.deleteById(courseId);
     }
 }
 

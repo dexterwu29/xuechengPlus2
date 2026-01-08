@@ -4,10 +4,10 @@ import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.common.validation.ValidationGroups;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
-import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
 import com.atguigu.xcplus2.model.dto.content.CourseBaseQueryParams;
 import com.atguigu.xcplus2.model.dto.content.CourseBaseSaveDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
+import com.atguigu.xcplus2.model.vo.content.CourseBaseInfoVo;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import org.springframework.validation.annotation.Validated;
@@ -53,8 +53,6 @@ public class CourseBaseInfoController {
     @ApiOperation("删除课程")
     @DeleteMapping("/course/{courseId}")
     public void deleteCourseBase(@PathVariable Long courseId) {
-        // 机构id，由于认证系统没有上线暂时硬编码
-        Long companyId = 1232141425L;
-        courseBaseService.deleteCourseBase(companyId, courseId);
+        courseBaseService.deleteCourse(courseId);
     }
 }
