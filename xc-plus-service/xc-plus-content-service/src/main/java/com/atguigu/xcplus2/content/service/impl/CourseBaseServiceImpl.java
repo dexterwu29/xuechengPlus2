@@ -1,20 +1,28 @@
 package com.atguigu.xcplus2.content.service.impl;
 
 import cn.hutool.core.util.StrUtil;
+import com.atguigu.xcplus2.common.exception.MyBusinessException;
+import com.atguigu.xcplus2.common.exception.ResultCodeEnum;
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.content.mapper.CourseBaseMapper;
+import com.atguigu.xcplus2.content.mapper.CourseCategoryMapper;
+import com.atguigu.xcplus2.content.mapper.CourseMarketMapper;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
-import com.atguigu.xcplus2.model.dto.content.AddCourseDto;
+import com.atguigu.xcplus2.model.dto.content.CourseBaseInfoDto;
 import com.atguigu.xcplus2.model.dto.content.QueryCourseParamsDto;
-import com.atguigu.xcplus2.model.dto.content.UpdateCourseDto;
+import com.atguigu.xcplus2.model.dto.content.SaveCourseDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
+import com.atguigu.xcplus2.model.entity.content.CourseCategory;
+import com.atguigu.xcplus2.model.entity.content.CourseMarket;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import javax.annotation.Resource;
 
 /**
  * @author 15858
@@ -24,6 +32,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseBase>
         implements CourseBaseService {
+
+    @Resource
+    private CourseMarketMapper courseMarketMapper;
+
+    @Resource
+    private CourseCategoryMapper courseCategoryMapper;
 
     @Override
     public PageResult<CourseBase> queryCourseBaseList(PageParams pageParams, QueryCourseParamsDto queryCourseParamsDto) {
@@ -49,51 +63,107 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
 
     @Transactional
     @Override
-    public CourseBase createCourseBase(Long companyId, AddCourseDto addCourseDto) {
-        // 新增对象
+    public CourseBaseInfoDto createCourseBase(Long companyId, SaveCourseDto saveCourseDto) {
+        // 1. 参数校验（必须前置）
+        checkCourseMarket(saveCourseDto.getCharge(), saveCourseDto.getPrice());
+        // 2. 向课程信息表course_base中添加数据
         CourseBase courseBase = new CourseBase();
-        BeanUtils.copyProperties(addCourseDto, courseBase);
+        BeanUtils.copyProperties(saveCourseDto, courseBase);
         // 设置默认属性
         courseBase.setCompanyId(companyId);
-        courseBase.setCompanyName("MOCK_COMPANY"); // Mock
-        courseBase.setCreatePeople("1L"); // Mock
+        courseBase.setCompanyName("MOCK_COMPANY"); // Mock，实际应从机构服务查询
+        courseBase.setCreatePeople("1L"); // Mock，实际应从当前登录用户获取
         courseBase.setChangePeople("1L"); // Mock
         courseBase.setAuditStatus("202002"); // 未提交
         courseBase.setStatus("203001"); // 未发布
 
-        // 插入课程基本信息
         int insert = baseMapper.insert(courseBase);
         if (insert <= 0) {
-            throw new RuntimeException("添加课程失败");
+            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR);
         }
 
-        // 返回添加的课程信息
+        // 3. 向课程营销表course_market中添加数据
+        CourseMarket courseMarket = new CourseMarket();
+        BeanUtils.copyProperties(saveCourseDto, courseMarket);
+        courseMarket.setId(courseBase.getId());
+        saveCourseMarket(courseMarket);
+
+        // 4. 返回添加的课程详细信息
         return getCourseBaseInfo(courseBase.getId());
     }
 
+    // 抽取营销参数校验（收费规则/价格等）
+    private void checkCourseMarket(String charge, Double price) {
+        if (StrUtil.isBlank(charge)) {
+            throw new MyBusinessException(ResultCodeEnum.PARAM_VALIDATION_FAILED, "收费规则不能为空");
+        }
+        if ("201001".equals(charge)) { // 收费
+            if (price == null || price <= 0) {
+                throw new MyBusinessException(ResultCodeEnum.PARAM_VALIDATION_FAILED, "收费课程价格必须大于0");
+            }
+        }
+    }
+
     @Override
-    public CourseBase getCourseBaseInfo(Long courseId) {
-        return baseMapper.selectById(courseId);
+    public CourseBaseInfoDto getCourseBaseInfo(Long courseId) {
+        // 1. 查询课程基本信息
+        CourseBase courseBase = baseMapper.selectById(courseId);
+        if (courseBase == null) {
+            return null;
+        }
+
+        // 2. 查询课程营销信息
+        CourseMarket courseMarket = courseMarketMapper.selectById(courseId);
+
+        // 3. 组装结果
+        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
+        BeanUtils.copyProperties(courseBase, courseBaseInfoDto);
+        if (courseMarket != null) {
+            BeanUtils.copyProperties(courseMarket, courseBaseInfoDto);
+        }
+
+        // 4. 查询分类名称（大分类、小分类）
+        // 4.1 查询大分类
+        CourseCategory mtCategory = courseCategoryMapper.selectById(courseBase.getMt());
+        if (mtCategory != null) {
+            courseBaseInfoDto.setMtName(mtCategory.getName());
+        }
+        // 4.2 查询小分类
+        CourseCategory stCategory = courseCategoryMapper.selectById(courseBase.getSt());
+        if (stCategory != null) {
+            courseBaseInfoDto.setStName(stCategory.getName());
+        }
+
+        return courseBaseInfoDto;
     }
 
     @Transactional
     @Override
-    public CourseBase updateCourseBase(Long companyId, UpdateCourseDto updateCourseDto) {
-        Long courseId = updateCourseDto.getId();
+    public CourseBaseInfoDto updateCourseBase(Long companyId, SaveCourseDto saveCourseDto) {
+        Long courseId = saveCourseDto.getId();
+        // 1. 参数校验（必须前置）
+        checkCourseMarket(saveCourseDto.getCharge(), saveCourseDto.getPrice());
+        // 2. 业务校验
         CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
-            throw new RuntimeException("课程不存在");
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND); // 使用自定义枚举
         }
         if (!courseBase.getCompanyId().equals(companyId)) {
-            throw new RuntimeException("本机构只能修改本机构的课程");
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED); // 本机构只能修改本机构的课程
         }
 
-        BeanUtils.copyProperties(updateCourseDto, courseBase);
-        courseBase.setChangePeople("1L"); // Mock
-
-        // Update Base
+        // 3. 更新课程基本信息
+        BeanUtils.copyProperties(saveCourseDto, courseBase);
+        courseBase.setChangePeople("2L"); // Mock
         baseMapper.updateById(courseBase);
 
+        // 4. 更新课程营销信息
+        CourseMarket courseMarket = new CourseMarket();
+        BeanUtils.copyProperties(saveCourseDto, courseMarket);
+        courseMarket.setId(courseId);
+        saveCourseMarket(courseMarket);
+
+        // 5. 返回更新后的详细信息
         return getCourseBaseInfo(courseId);
     }
 
@@ -102,13 +172,36 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
     public void deleteCourseBase(Long companyId, Long courseId) {
         CourseBase courseBase = baseMapper.selectById(courseId);
         if (courseBase == null) {
-            throw new RuntimeException("课程不存在");
+            throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND);
         }
         if (!companyId.equals(courseBase.getCompanyId())) {
-            throw new RuntimeException("只能删除本机构的课程");
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED);
         }
-        // Delete Base
+        // 删除 Base
         baseMapper.deleteById(courseId);
+        // 删除 Market
+        courseMarketMapper.deleteById(courseId);
+    }
+
+    // 保存营销信息逻辑
+    private void saveCourseMarket(CourseMarket courseMarket) {
+        // Check if exists
+        CourseMarket courseMarketObj = courseMarketMapper.selectById(courseMarket.getId());
+        if (courseMarketObj == null) {
+            // Insert
+            int n = courseMarketMapper.insert(courseMarket);
+            if (n <= 0) {
+                throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR);
+            }
+        } else {
+            // Update
+            BeanUtils.copyProperties(courseMarket, courseMarketObj);
+            courseMarketObj.setId(courseMarket.getId());
+            int n = courseMarketMapper.updateById(courseMarketObj);
+            if (n <= 0) {
+                throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR);
+            }
+        }
     }
 }
 

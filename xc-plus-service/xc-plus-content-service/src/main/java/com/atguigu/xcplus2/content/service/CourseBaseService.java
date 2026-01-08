@@ -2,9 +2,9 @@ package com.atguigu.xcplus2.content.service;
 
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
-import com.atguigu.xcplus2.model.dto.content.AddCourseDto;
+import com.atguigu.xcplus2.model.dto.content.CourseBaseInfoDto;
 import com.atguigu.xcplus2.model.dto.content.QueryCourseParamsDto;
-import com.atguigu.xcplus2.model.dto.content.UpdateCourseDto;
+import com.atguigu.xcplus2.model.dto.content.SaveCourseDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import com.baomidou.mybatisplus.extension.service.IService;
 
@@ -27,11 +27,11 @@ public interface CourseBaseService extends IService<CourseBase> {
     /**
      * 新增课程
      *
-     * @param companyId    机构id
-     * @param addCourseDto 课程信息
+     * @param companyId     机构id
+     * @param saveCourseDto 课程信息
      * @return 课程详细信息
      */
-    CourseBase createCourseBase(Long companyId, AddCourseDto addCourseDto);
+    CourseBaseInfoDto createCourseBase(Long companyId, SaveCourseDto saveCourseDto);
 
     /**
      * 根据id查询课程信息
@@ -39,16 +39,16 @@ public interface CourseBaseService extends IService<CourseBase> {
      * @param courseId 课程id
      * @return 课程详细信息
      */
-    CourseBase getCourseBaseInfo(Long courseId);
+    CourseBaseInfoDto getCourseBaseInfo(Long courseId);
 
     /**
      * 修改课程
      *
-     * @param companyId       机构id
-     * @param updateCourseDto 课程信息
+     * @param companyId     机构id
+     * @param saveCourseDto 课程信息
      * @return 课程详细信息
      */
-    CourseBase updateCourseBase(Long companyId, UpdateCourseDto updateCourseDto);
+    CourseBaseInfoDto updateCourseBase(Long companyId, SaveCourseDto saveCourseDto);
 
     /**
      * 删除课程

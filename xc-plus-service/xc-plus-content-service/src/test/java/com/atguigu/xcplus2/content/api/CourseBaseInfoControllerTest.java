@@ -2,6 +2,8 @@ package com.atguigu.xcplus2.content.api;
 
 import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.content.service.CourseBaseService;
+import com.atguigu.xcplus2.model.dto.content.CourseBaseInfoDto;
+import com.atguigu.xcplus2.model.dto.content.SaveCourseDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,13 +47,13 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testCreateCourseBase() throws Exception {
-        CourseBase courseBase = new CourseBase();
-//        courseBase.setId(1L);
-        courseBase.setName("New Course");
+        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
+        courseBaseInfoDto.setId(1L);
+        courseBaseInfoDto.setName("New Course");
 
-        when(courseBaseService.createCourseBase(anyLong(), any())).thenReturn(courseBase);
+        when(courseBaseService.createCourseBase(anyLong(), any())).thenReturn(courseBaseInfoDto);
 
-        // Valid JSON strictly for CourseBase fields
+        // Valid JSON adhering to JSR303 constraints
         String validJson = "{" +
                 "\"name\":\"New Course\"," +
                 "\"users\":\"Applicable users description must be long enough\"," +
@@ -60,6 +62,7 @@ public class CourseBaseInfoControllerTest {
                 "\"grade\":\"204001\"," +
                 "\"teachmode\":\"200002\"," +
                 "\"pic\":\"pic.jpg\"," +
+                "\"charge\":\"201000\"," +
                 "\"description\":\"Course description must be long enough to pass validation\"" +
                 "}";
 
@@ -71,11 +74,11 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testGetCourseBaseById() throws Exception {
-        CourseBase courseBase = new CourseBase();
-        courseBase.setId(1L);
-        courseBase.setName("Test Course");
+        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
+        courseBaseInfoDto.setId(1L);
+        courseBaseInfoDto.setName("Test Course");
 
-        when(courseBaseService.getCourseBaseInfo(anyLong())).thenReturn(courseBase);
+        when(courseBaseService.getCourseBaseInfo(anyLong())).thenReturn(courseBaseInfoDto);
 
         mockMvc.perform(get("/course/1")
                         .accept(MediaType.APPLICATION_JSON))
@@ -84,11 +87,11 @@ public class CourseBaseInfoControllerTest {
 
     @Test
     public void testUpdateCourseBase() throws Exception {
-        CourseBase courseBase = new CourseBase();
-        courseBase.setId(1L);
-        courseBase.setName("Updated Course");
+        CourseBaseInfoDto courseBaseInfoDto = new CourseBaseInfoDto();
+        courseBaseInfoDto.setId(1L);
+        courseBaseInfoDto.setName("Updated Course");
 
-        when(courseBaseService.updateCourseBase(anyLong(), any())).thenReturn(courseBase);
+        when(courseBaseService.updateCourseBase(anyLong(), any())).thenReturn(courseBaseInfoDto);
 
         String validJson = "{" +
                 "\"id\":1," +
@@ -99,6 +102,7 @@ public class CourseBaseInfoControllerTest {
                 "\"grade\":\"204001\"," +
                 "\"teachmode\":\"200002\"," +
                 "\"pic\":\"pic.jpg\"," +
+                "\"charge\":\"201000\"," +
                 "\"description\":\"Course description must be long enough to pass validation\"" +
                 "}";
 

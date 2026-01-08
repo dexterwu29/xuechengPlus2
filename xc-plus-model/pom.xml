@@ -18,17 +18,10 @@
     </properties>
 
     <dependencies>
-        <!-- Lombok -->
+        <!-- Internal -->
         <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope> provided</scope>
-        </dependency>
-        <!-- MyBatis-Plus -->
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-boot-starter</artifactId>
-            <scope> provided</scope>
+            <groupId>com.atguigu</groupId>
+            <artifactId>xc-plus-common</artifactId>
             <exclusions>
                 <!-- 排除spring-boot-autoconfigure依赖，防止自动配置冲突 -->
                 <exclusion>
@@ -42,12 +35,7 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- Spring Boot 集成 swagger -->
-        <dependency>
-            <groupId>com.spring4all</groupId>
-            <artifactId>swagger-spring-boot-starter</artifactId>
-            <scope> provided</scope>
-        </dependency>
+
         <!-- Validation -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
