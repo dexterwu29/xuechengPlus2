@@ -67,11 +67,30 @@
             <scope>test</scope>
         </dependency>
 
-        <!--cloud的基础环境包？TODO -->
         <!-- Spring Cloud Bootstrap (Required for bootstrap.yml in Spring Cloud 2020+) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-bootstrap</artifactId>
+        </dependency>
+
+        <!--
+            Nacos服务发现依赖配置
+            用于Spring Cloud应用与Nacos注册中心集成，实现服务的自动注册与发现功能
+            包含服务注册、服务发现、健康检查等核心功能
+        -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+
+        <!--
+            Nacos配置管理依赖配置
+            用于Spring Cloud应用与Nacos配置中心集成，实现外部化配置管理
+            支持动态配置更新、配置版本管理、多环境配置隔离等功能
+        -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-config</artifactId>
         </dependency>
 
     </dependencies>
