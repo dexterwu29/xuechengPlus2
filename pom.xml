@@ -13,6 +13,7 @@
         <module>xc-plus-common</module>
         <module>xc-plus-service</module>
         <module>xc-plus-model</module>
+        <module>xc-plus-gateway</module>
     </modules>
 
     <properties>
