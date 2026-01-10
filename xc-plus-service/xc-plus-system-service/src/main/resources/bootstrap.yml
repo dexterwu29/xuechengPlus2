@@ -1,33 +1,31 @@
-server:
-  servlet:
-    context-path: /system
-  # 端口号
-  port: 63110
 #微服务配置
 spring:
+  # 应用名称
   application:
     name: system-service
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://192.168.101.65:3306/itheima_xc_system?userUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai
-    username: root
-    password: mysql
-  jackson:
-    date-format: yyyy-MM-dd HH:mm:ss
-    time-zone: GMT+8
-# 日志文件配置路径
-logging:
-  config: classpath:log4j2-dev.xml
-# swagger 文档配置
-swagger:
-  title: "学成在线[系统管理]系统"  # 修改标题以匹配system模块
-  description: "系统管理系统对用户、权限、配置等相关信息进行业务管理"  # 修改描述以匹配system模块功能
-  base-package: com.atguigu.xcplus2.system
-  enabled: true
-  version: 1.0.0
-# mybatis-plus配置
-mybatis-plus:
-  configuration:
-    #数据库下划线和实体类驼峰统一
-    map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  # 激活环境
+  profiles:
+    active: dev
+  # nacos配置
+  cloud:
+    nacos:
+      # nacos服务地址
+      server-addr: 192.168.101.65:8848
+      # 注册中心
+      discovery:
+        namespace: dev-bywu
+        group: atguigu-xcplus2
+      # 配置中心
+      config:
+        namespace: dev-bywu
+        group: atguigu-xcplus2
+        file-extension: yaml
+        refresh-enabled: true
+        # 公共配置（这里确实可以将公共的放在项目的common分组下）
+        shared-configs:
+          - data-id: logging-${spring.profiles.active}.yaml
+            group: atguigu-xcplus2-common
+            refresh: true
+          - data-id: mybatis-plus-${spring.profiles.active}.yaml
+            group: atguigu-xcplus2-common
+            refresh: true
