@@ -33,4 +33,3 @@ public class CourseTeacherSaveDto {
     @ApiModelProperty(value = "照片")
     private String photograph;
 }
-

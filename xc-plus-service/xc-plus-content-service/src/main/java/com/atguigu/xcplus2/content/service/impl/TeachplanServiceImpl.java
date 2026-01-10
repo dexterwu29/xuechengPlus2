@@ -185,21 +185,40 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
         }
     }
 
+    /**
+     * 将指定ID的教学计划向上移动一个位置
+     *
+     * @param id 要移动的教学计划ID
+     */
     @Override
     public void moveUp(Long id) {
         move(id, true);
     }
 
+    /**
+     * 将指定ID的教学计划向下移动一个位置
+     *
+     * @param id 要移动的教学计划ID
+     */
     @Override
     public void moveDown(Long id) {
         move(id, false);
     }
 
+    /**
+     * 移动教学计划的位置（上移或下移）
+     *
+     * @param id 要移动的教学计划ID
+     * @param up true表示上移，false表示下移
+     */
     private void move(Long id, boolean up) {
+        // 根据ID获取教学计划对象
         Teachplan plan = this.getById(id);
         if (plan == null) {
             throw new MyBusinessException(ResultCodeEnum.RESOURCE_NOT_FOUND, "教学计划不存在");
         }
+
+        // 查询同级兄弟节点并按排序字段升序排列
         List<Teachplan> siblings = this.lambdaQuery()
                 .eq(Teachplan::getCourseId, plan.getCourseId())
                 .eq(Teachplan::getParentid, plan.getParentid())
@@ -208,6 +227,8 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
         if (siblings == null || siblings.isEmpty()) {
             throw new MyBusinessException(ResultCodeEnum.DATA_NOT_FOUND, "兄弟节点不存在");
         }
+
+        // 查找当前节点在兄弟节点中的索引位置
         int index = -1;
         for (int i = 0; i < siblings.size(); i++) {
             if (Objects.equals(siblings.get(i).getId(), id)) {
@@ -215,6 +236,8 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
                 break;
             }
         }
+
+        // 计算目标位置索引
         int target = up ? index - 1 : index + 1;
         if (index < 0 || target < 0) {
             throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于顶部，无法上移");
@@ -222,12 +245,16 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
         if (target >= siblings.size()) {
             throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "已位于底部，无法下移");
         }
+
+        // 交换两个节点的排序值
         Teachplan a = siblings.get(index);
         Teachplan b = siblings.get(target);
         Integer ao = a.getOrderby() == null ? 0 : a.getOrderby();
         Integer bo = b.getOrderby() == null ? 0 : b.getOrderby();
         a.setOrderby(bo);
         b.setOrderby(ao);
+
+        // 更新数据库中两个节点的排序值
         int n1 = baseMapper.updateById(a);
         int n2 = baseMapper.updateById(b);
         if (n1 <= 0 || n2 <= 0) {

@@ -21,4 +21,3 @@ public class TeachplanTreeVo extends Teachplan {
     @ApiModelProperty(value = "叶子节点媒资信息")
     private TeachplanMedia teachplanMedia;
 }
-

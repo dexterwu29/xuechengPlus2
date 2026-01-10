@@ -45,4 +45,3 @@ public class TeachplanSaveDto {
     @ApiModelProperty(value = "是否试学")
     private String isPreview;
 }
-

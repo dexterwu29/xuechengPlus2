@@ -225,4 +225,3 @@ public class CourseBaseServiceImpl extends ServiceImpl<CourseBaseMapper, CourseB
         baseMapper.deleteById(courseId);
     }
 }
-

@@ -18,5 +18,4 @@ public class CourseBaseQueryParams {
 
     @ApiModelProperty("发布状态")
     private String publishStatus;
-
 }
