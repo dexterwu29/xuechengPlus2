@@ -5,20 +5,35 @@
 #  port: 63040
 #微服务配置
 spring:
+  # 应用名称
   application:
     name: content-service
+  # 激活环境
+  profiles:
+    active: dev
   # nacos配置
   cloud:
     nacos:
+      # nacos服务地址
       server-addr: 192.168.101.65:8848
+      # 注册中心
       discovery:
         namespace: dev-bywu
         group: atguigu-xcplus2
+      # 配置中心
       config:
         namespace: dev-bywu
         group: atguigu-xcplus2
         file-extension: yaml
         refresh-enabled: true
+        # 公共配置（这里确实可以将公共的放在项目的common分组下）
+        shared-configs:
+            - data-id: logging-${spring.profiles.active}.yaml
+              group: atguigu-xcplus2-common
+              refresh: true
+            - data-id: mybatis-plus-${spring.profiles.active}.yaml
+              group: atguigu-xcplus2-common
+              refresh: true
 
   #  # 数据源配置
 #  datasource:
@@ -26,16 +41,15 @@ spring:
 #    url: jdbc:mysql://192.168.101.65:3306/itheima_xc_content?userUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai
 #    username: root
 #    password: mysql
-  # jackson日期格式化
-  jackson:
-    date-format: yyyy-MM-dd HH:mm:ss
-    time-zone: GMT+8
-  # 激活环境
-  profiles:
-    active: dev
-# 日志文件配置路径
-logging:
-  config: classpath:log4j2-dev.xml
+#  # jackson日期格式化（公共）
+#  jackson:
+#    date-format: yyyy-MM-dd HH:mm:ss
+#    time-zone: GMT+8
+
+## 日志文件配置路径（公共）
+#logging:
+#  config: classpath:log4j2-dev.xml
+
 ## swagger 文档配置
 #swagger:
 #  title: "学成在线[内容管理]系统"
@@ -43,9 +57,10 @@ logging:
 #  base-package: com.atguigu.xcplus2.content
 #  enabled: true
 #  version: 1.0.0
-# mybatis-plus配置
-mybatis-plus:
-  configuration:
-    #数据库下划线和实体类驼峰统一
-    map-underscore-to-camel-case: true
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+
+## mybatis-plus配置（公共）
+#mybatis-plus:
+#  configuration:
+#    #数据库下划线和实体类驼峰统一
+#    map-underscore-to-camel-case: true
+#    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
