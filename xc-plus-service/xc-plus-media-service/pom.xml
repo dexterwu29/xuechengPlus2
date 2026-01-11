@@ -19,10 +19,25 @@
     </properties>
 
     <dependencies>
-        <!-- MinIO -->
+        <!-- MinIO 对象存储服务依赖 -->
+        <!-- 排除 MinIO 默认的 okhttp 版本，避免版本冲突 -->
         <dependency>
             <groupId>io.minio</groupId>
             <artifactId>minio</artifactId>
+            <exclusions>
+                <!-- 排除 MinIO 内置的 OkHttp 依赖，使用统一版本 -->
+                <exclusion>
+                    <groupId>com.squareup.okhttp3</groupId>
+                    <artifactId>okhttp</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+
+        <!-- 显式声明 OkHttp 依赖，确保版本一致性 -->
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+            <version>4.12.0</version>
         </dependency>
     </dependencies>
 
