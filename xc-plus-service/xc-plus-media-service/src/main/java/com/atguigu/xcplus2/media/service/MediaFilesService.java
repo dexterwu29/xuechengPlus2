@@ -2,8 +2,10 @@ package com.atguigu.xcplus2.media.service;
 
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
+import com.atguigu.xcplus2.model.dto.media.FileUploadDto;
 import com.atguigu.xcplus2.model.dto.media.MediaQueryParams;
 import com.atguigu.xcplus2.model.entity.media.MediaFiles;
+import com.atguigu.xcplus2.model.vo.media.FileUploadResultVo;
 import com.baomidou.mybatisplus.extension.service.IService;
 
 /**
@@ -16,10 +18,22 @@ public interface MediaFilesService extends IService<MediaFiles> {
     /**
      * [媒资文件]的分页查询
      *
-     * @param companyId        机构id
+     * @param companyId        机构ID
      * @param pageParams       分页参数
      * @param mediaQueryParams 查询条件
      * @return 分页结果
      */
     PageResult<MediaFiles> queryMediaFilesByPage(Long companyId, PageParams pageParams, MediaQueryParams mediaQueryParams);
+
+    /**
+     * 上传文件
+     *
+     * @param companyId  机构ID
+     * @param uploadDto  上传文件信息
+     * @param bytes      文件二进制
+     * @param folder     目录（为空按年/月/日）
+     * @param objectName 对象名（为空用md5+后缀）
+     * @return 上传结果
+     */
+    FileUploadResultVo uploadFile(Long companyId, FileUploadDto uploadDto, byte[] bytes, String folder, String objectName);
 }

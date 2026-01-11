@@ -1,108 +1,81 @@
 package com.atguigu.xcplus2.model.entity.media;
 
+import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
-import java.io.Serializable;
-import java.time.LocalDateTime;
+import io.swagger.annotations.ApiModel;
+import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
+
+import java.io.Serializable;
+import java.util.Date;
 
 /**
  * 媒资信息
+ *
  * @TableName media_files
  */
-@TableName(value ="media_files")
+@ApiModel(value = "MediaFiles", description = "媒资文件信息")
+@TableName(value = "media_files")
 @Data
 public class MediaFiles implements Serializable {
-    /**
-     * 文件id,md5值
-     */
+
+    @ApiModelProperty("文件ID,md5值")
     @TableId
     private String id;
 
-    /**
-     * 机构ID
-     */
+    @ApiModelProperty("机构ID")
     private Long companyId;
 
-    /**
-     * 机构名称
-     */
+    @ApiModelProperty("机构名称")
     private String companyName;
 
-    /**
-     * 文件名称
-     */
+    @ApiModelProperty("文件名称")
     private String filename;
 
-    /**
-     * 文件类型（图片、文档，视频）
-     */
+    @ApiModelProperty("文件类型")
     private String fileType;
 
-    /**
-     * 标签
-     */
+    @ApiModelProperty("标签")
     private String tags;
 
-    /**
-     * 存储目录
-     */
+    @ApiModelProperty("存储桶名称")
     private String bucket;
 
-    /**
-     * 存储路径
-     */
+    @ApiModelProperty("存储桶后路径")
     private String filePath;
 
-    /**
-     * 文件id
-     */
+    @ApiModelProperty("文件ID")
     private String fileId;
 
-    /**
-     * 媒资文件访问地址
-     */
+    @ApiModelProperty("媒资文件访问地址")
     private String url;
 
-    /**
-     * 上传人
-     */
+    @ApiModelProperty("上传人")
     private String username;
 
-    /**
-     * 上传时间
-     */
-    private LocalDateTime createDate;
+    @ApiModelProperty("上传时间")
+    @TableField(fill = FieldFill.INSERT)
+    private Date createDate;
 
-    /**
-     * 修改时间
-     */
-    private LocalDateTime changeDate;
+    @ApiModelProperty("修改时间")
+    @TableField(fill = FieldFill.INSERT_UPDATE)
+    private Date changeDate;
 
-    /**
-     * 状态,1:正常，0:不展示
-     */
+    @ApiModelProperty("状态 1:正常，0:不展示")
     private String status;
 
-    /**
-     * 备注
-     */
+    @ApiModelProperty("备注")
     private String remark;
 
-    /**
-     * 审核状态
-     */
+    @ApiModelProperty("审核状态")
     private String auditStatus;
 
-    /**
-     * 审核意见
-     */
+    @ApiModelProperty("审核意见")
     private String auditMind;
 
-    /**
-     * 文件大小
-     */
+    @ApiModelProperty("文件大小")
     private Long fileSize;
 
     @TableField(exist = false)

@@ -27,7 +27,7 @@ public interface CourseBaseService extends IService<CourseBase> {
     /**
      * 新增课程
      *
-     * @param companyId     机构id
+     * @param companyId     机构ID
      * @param courseBaseSaveDto 课程信息
      * @return 课程详细信息
      */
@@ -44,7 +44,7 @@ public interface CourseBaseService extends IService<CourseBase> {
     /**
      * 修改课程
      *
-     * @param companyId     机构id
+     * @param companyId     机构ID
      * @param courseBaseSaveDto 课程信息
      * @return 课程详细信息
      */

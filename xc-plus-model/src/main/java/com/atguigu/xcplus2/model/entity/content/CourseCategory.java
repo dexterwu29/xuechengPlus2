@@ -28,7 +28,7 @@ public class CourseCategory implements Serializable {
     @ApiModelProperty("分类标签")
     private String label;
 
-    @ApiModelProperty("父结点id")
+    @ApiModelProperty("父结点ID")
     private String parentid;
 
     @ApiModelProperty("是否显示")

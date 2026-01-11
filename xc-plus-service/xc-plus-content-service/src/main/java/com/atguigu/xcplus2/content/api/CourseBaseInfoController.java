@@ -31,7 +31,7 @@ public class CourseBaseInfoController {
     @ApiOperation("新增课程")
     @PostMapping("/course")
     public CourseBaseInfoVo createCourseBase(@RequestBody @Validated(ValidationGroups.Insert.class) CourseBaseSaveDto courseBaseSaveDto) {
-        // 机构id，由于认证系统没有上线暂时硬编码
+        // 机构ID，由于认证系统没有上线暂时硬编码
         Long companyId = 1232141425L;
         return courseBaseService.createCourseBase(companyId, courseBaseSaveDto);
     }
@@ -45,7 +45,7 @@ public class CourseBaseInfoController {
     @ApiOperation("修改课程")
     @PutMapping("/course")
     public CourseBaseInfoVo updateCourseBase(@RequestBody @Validated(ValidationGroups.Update.class) CourseBaseSaveDto courseBaseSaveDto) {
-        // 机构id，由于认证系统没有上线暂时硬编码
+        // 机构ID，由于认证系统没有上线暂时硬编码
         Long companyId = 1232141425L;
         return courseBaseService.updateCourseBase(companyId, courseBaseSaveDto);
     }
