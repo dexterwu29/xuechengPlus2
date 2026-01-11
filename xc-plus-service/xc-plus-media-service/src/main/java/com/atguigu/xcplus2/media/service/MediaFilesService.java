@@ -36,4 +36,25 @@ public interface MediaFilesService extends IService<MediaFiles> {
      * @return 上传结果
      */
     FileUploadResultVo uploadFile(Long companyId, FileUploadDto uploadDto, byte[] bytes, String folder, String objectName);
+
+    /**
+     * 将文件写入 MinIO 存储
+     *
+     * @param bytes      文件二进制
+     * @param bucket     桶名称
+     * @param objectName 对象名（包含路径）
+     */
+    void addMediaFilesToMinIO(byte[] bytes, String bucket, String objectName);
+
+    /**
+     * 将文件信息写入数据库（带事务）
+     *
+     * @param companyId  机构ID
+     * @param fileMd5    文件MD5（作为主键）
+     * @param uploadDto  上传文件信息
+     * @param bucket     桶名称
+     * @param objectName 对象名（包含路径）
+     * @return 媒资文件记录
+     */
+    MediaFiles addMediaFilesToDb(Long companyId, String fileMd5, FileUploadDto uploadDto, String bucket, String objectName);
 }
