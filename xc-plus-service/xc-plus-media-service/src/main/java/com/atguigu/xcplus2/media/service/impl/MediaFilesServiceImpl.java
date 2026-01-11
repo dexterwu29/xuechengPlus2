@@ -109,6 +109,7 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         MediaFiles existed = this.getById(fileId);
         if (existed != null) {
             FileUploadResultVo vo = new FileUploadResultVo();
+            // 使用旧数据
             BeanUtils.copyProperties(existed, vo);
             log.info("检测到重复文件，跳过命名、上传与落表，fileId={}, url={}", existed.getId(), existed.getUrl());
             return vo;
@@ -174,6 +175,8 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             mediaFiles.setStatus("1");
             mediaFiles.setFileSize(uploadDto.getFileSize());
             int insert = baseMapper.insert(mediaFiles);
+            // 测试回滚
+            // int error = 1 / 0;
             if (insert <= 0) {
                 throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "保存文件信息失败");
             }
