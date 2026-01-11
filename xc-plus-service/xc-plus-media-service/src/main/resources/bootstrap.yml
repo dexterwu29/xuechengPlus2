@@ -1,0 +1,31 @@
+#微服务配置
+spring:
+  # 应用名称
+  application:
+    name: media-service
+  # 激活环境
+  profiles:
+    active: dev
+  # nacos配置
+  cloud:
+    nacos:
+      # nacos服务地址
+      server-addr: 192.168.101.65:8848
+      # 注册中心
+      discovery:
+        namespace: dev-bywu
+        group: atguigu-xcplus2
+      # 配置中心
+      config:
+        namespace: dev-bywu
+        group: atguigu-xcplus2
+        file-extension: yaml
+        refresh-enabled: true
+        # 公共配置（这里确实可以将公共的放在项目的common分组下）
+        shared-configs:
+          - data-id: logging-${spring.profiles.active}.yaml
+            group: atguigu-xcplus2-common
+            refresh: true
+          - data-id: mybatis-plus-${spring.profiles.active}.yaml
+            group: atguigu-xcplus2-common
+            refresh: true

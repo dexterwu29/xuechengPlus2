@@ -15,6 +15,7 @@
     <modules>
         <module>xc-plus-content-service</module>
         <module>xc-plus-system-service</module>
+        <module>xc-plus-media-service</module>
     </modules>
 
     <properties>
@@ -33,7 +34,7 @@
             <groupId>com.atguigu</groupId>
             <artifactId>xc-plus-model</artifactId>
         </dependency>
-        <!-- MySQL -->
+        <!-- MySQL 无须版本控制直接引入 -->
         <dependency>
             <groupId>mysql</groupId>
             <artifactId>mysql-connector-java</artifactId>

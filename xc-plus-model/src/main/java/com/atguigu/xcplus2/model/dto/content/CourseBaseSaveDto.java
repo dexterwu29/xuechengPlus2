@@ -13,7 +13,7 @@ import javax.validation.constraints.Size;
 /**
  * 保存课程DTO（新增/修改）
  */
-@ApiModel(value = "CourseBaseSaveDto", description = "保存课程信息（新增或修改）")
+@ApiModel(value = "CourseBaseSaveDto", description = "保存课程信息（新增或修改）的请求参数")
 @Data
 public class CourseBaseSaveDto {
 

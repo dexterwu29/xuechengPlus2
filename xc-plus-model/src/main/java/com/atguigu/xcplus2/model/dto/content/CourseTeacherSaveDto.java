@@ -8,7 +8,7 @@ import lombok.ToString;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
-@ApiModel(value = "CourseTeacherSaveDto", description = "课程教师保存请求模型")
+@ApiModel(value = "CourseTeacherSaveDto", description = "保存课程教师的请求参数")
 @Data
 @ToString
 public class CourseTeacherSaveDto {

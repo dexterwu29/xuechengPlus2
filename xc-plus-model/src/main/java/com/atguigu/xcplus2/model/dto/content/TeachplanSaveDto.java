@@ -10,7 +10,7 @@ import javax.validation.constraints.Min;
 import javax.validation.constraints.NotEmpty;
 import javax.validation.constraints.NotNull;
 
-@ApiModel(value = "TeachplanSaveDto", description = "教学计划保存请求模型")
+@ApiModel(value = "TeachplanSaveDto", description = "保存教学计划的请求参数")
 @Data
 @ToString
 public class TeachplanSaveDto {

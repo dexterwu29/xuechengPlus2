@@ -16,7 +16,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 public interface CourseBaseService extends IService<CourseBase> {
 
     /**
-     * 课程分页查询
+     * 课程的分页查询
      *
      * @param pageParams           分页参数
      * @param courseBaseQueryParams 查询条件

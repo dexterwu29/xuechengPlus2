@@ -5,7 +5,7 @@ import io.swagger.annotations.ApiModelProperty;
 import lombok.Data;
 import lombok.ToString;
 
-@ApiModel(value = "CourseBaseQueryParams", description = "查询课程参数")
+@ApiModel(value = "CourseBaseQueryParams", description = "查询课程的请求参数")
 @Data
 @ToString
 public class CourseBaseQueryParams {

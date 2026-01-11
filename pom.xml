@@ -27,7 +27,6 @@
 
         <!-- 控制依赖版本 -->
         <org.projectlombok.version>1.18.36</org.projectlombok.version>
-        <mysql-connector-java.version>8.0.32</mysql-connector-java.version>
         <mybatis-plus-boot-starter.version>3.4.1</mybatis-plus-boot-starter.version>
         <minio.version>8.5.7</minio.version>
         <swagger-spring-boot-starter.version>2.0.2.RELEASE</swagger-spring-boot-starter.version>
@@ -73,12 +72,6 @@
                 <groupId>org.projectlombok</groupId>
                 <artifactId>lombok</artifactId>
                 <version>${org.projectlombok.version}</version>
-            </dependency>
-            <!-- MySQL -->
-            <dependency>
-                <groupId>mysql</groupId>
-                <artifactId>mysql-connector-java</artifactId>
-                <version>${mysql-connector-java.version}</version>
             </dependency>
             <!-- MyBatis Plus -->
             <dependency>
