@@ -2,6 +2,7 @@ package com.atguigu.xcplus2.media.service;
 
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
+import com.atguigu.xcplus2.common.result.CommonResponse;
 import com.atguigu.xcplus2.model.dto.media.FileUploadDto;
 import com.atguigu.xcplus2.model.dto.media.MediaQueryParams;
 import com.atguigu.xcplus2.model.entity.media.MediaFiles;
@@ -57,4 +58,14 @@ public interface MediaFilesService extends IService<MediaFiles> {
      * @return 媒资文件记录
      */
     MediaFiles addMediaFilesToDb(Long companyId, String fileMd5, FileUploadDto uploadDto, String bucket, String objectName);
+
+    //region 分片上传服务
+    CommonResponse<Boolean> checkFile(String fileMd5);
+
+    CommonResponse<Boolean> checkChunk(String fileMd5, int chunk);
+
+    CommonResponse<Boolean> uploadChunk(String fileMd5, int chunk, byte[] bytes, String contentType);
+
+    CommonResponse<FileUploadResultVo> mergeChunks(Long companyId, String fileMd5, String fileName, int chunkTotal, String mimetype, String fileExt);
+    //endregion
 }

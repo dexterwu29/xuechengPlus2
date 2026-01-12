@@ -6,6 +6,7 @@ import com.atguigu.xcplus2.common.exception.MyBusinessException;
 import com.atguigu.xcplus2.common.exception.ResultCodeEnum;
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
+import com.atguigu.xcplus2.common.result.CommonResponse;
 import com.atguigu.xcplus2.media.mapper.MediaFilesMapper;
 import com.atguigu.xcplus2.media.service.MediaFilesService;
 import com.atguigu.xcplus2.model.dto.media.FileUploadDto;
@@ -15,8 +16,7 @@ import com.atguigu.xcplus2.model.vo.media.FileUploadResultVo;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import io.minio.MinioClient;
-import io.minio.PutObjectArgs;
+import io.minio.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,8 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 
 /**
  * @author 15858
@@ -46,6 +49,9 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
 
     @Resource
     private MediaFilesService currentProxy;
+
+    @Value("${minio.bucket.videofiles}")
+    private String bucketVideos;
 
     @Override
     public PageResult<MediaFiles> queryMediaFilesByPage(Long companyId, PageParams pageParams, MediaQueryParams mediaQueryParams) {
@@ -114,22 +120,22 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             log.info("检测到重复文件，跳过命名、上传与落表，fileId={}, url={}", existed.getId(), existed.getUrl());
             return vo;
         }
-        // 2.1) 处理对象名与目录（仅在非重复时执行）
+        // 2.1) 处理对象名与目录（仅在非重复时执行），非视频走 年/月/日/md5.ext
         String ext = filename.contains(".") ? filename.substring(filename.lastIndexOf(".")) : "";
-        if (StrUtil.isBlank(objectName)) {
-            objectName = fileId + ext;
-        }
-        if (StrUtil.isBlank(folder)) {
-            folder = getDateFolder(new Date(), true, true, true);
-        } else if (!folder.endsWith("/")) {
-            folder = folder + "/";
-        }
-        objectName = folder + objectName;
+        String dateFolder = getDateFolder(new Date(), true, true, true);
+        objectName = dateFolder + fileId + ext;
 
-        // 3) 上传到 MinIO
-        addMediaFilesToMinIO(bytes, bucketFiles, objectName);
+        // 2.2) 视频类型必须走分片上传到 video 桶，拒绝直传，防止绕过前端污染数据源
+        if ("001002".equals(uploadDto.getFileType())) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "视频文件必须使用分片上传接口：/media/upload/checkfile、/checkchunk、/uploadchunk、/mergechunks");
+        }
+
+        // 3) 上传到 MinIO：图片/文档进入 files 桶
+        String chosenBucket = bucketFiles;
+        log.info("开始写入MinIO，bucket={}, objectName={}", chosenBucket, objectName);
+        addMediaFilesToMinIO(bytes, chosenBucket, objectName);
         // 4) 通过代理对象写入数据库（确保事务）
-        MediaFiles mediaFiles = currentProxy.addMediaFilesToDb(companyId, fileId, uploadDto, bucketFiles, objectName);
+        MediaFiles mediaFiles = currentProxy.addMediaFilesToDb(companyId, fileId, uploadDto, chosenBucket, objectName);
         // 5) 组装并返回上传结果
         FileUploadResultVo vo = new FileUploadResultVo();
         BeanUtils.copyProperties(mediaFiles, vo);
@@ -186,6 +192,130 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         }
         return mediaFiles;
     }
+
+    //region 分片上传服务
+    @Override
+    public CommonResponse<Boolean> checkFile(String fileMd5) {
+        log.info("检查文件存在性，fileMd5={}", fileMd5);
+        MediaFiles mediaFiles = this.getById(fileMd5);
+        if (mediaFiles != null) {
+            String bucket = mediaFiles.getBucket();
+            String filePath = mediaFiles.getFilePath();
+            try {
+                GetObjectArgs args = GetObjectArgs.builder().bucket(bucket).object(filePath).build();
+                FilterInputStream is = minioClient.getObject(args);
+                if (is != null) {
+                    try {
+                        is.close();
+                    } catch (Exception ignore) {
+                    }
+                    log.info("文件已存在于MinIO与数据库，fileMd5={}, bucket={}, filePath={}", fileMd5, bucket, filePath);
+                    return CommonResponse.success(true);
+                }
+            } catch (Exception e) {
+                log.warn("MinIO查询失败或文件不存在，bucket={}, filePath={}, err={}", bucket, filePath, e.toString());
+            }
+        }
+        log.info("文件不存在，fileMd5={}", fileMd5);
+        return CommonResponse.success(false);
+    }
+
+    @Override
+    public CommonResponse<Boolean> checkChunk(String fileMd5, int chunk) {
+        String prefix = fileMd5.charAt(0) + "/" + fileMd5.charAt(1) + "/";
+        String objectName = prefix + chunk;
+        String bucket = bucketVideos;
+        log.info("检查分片存在性，bucket={}, objectName={}", bucket, objectName);
+        try {
+            GetObjectArgs args = GetObjectArgs.builder().bucket(bucket).object(objectName).build();
+            FilterInputStream is = minioClient.getObject(args);
+            if (is != null) {
+                try {
+                    is.close();
+                } catch (Exception ignore) {
+                }
+                return CommonResponse.success(true);
+            }
+        } catch (Exception e) {
+            log.info("分片不存在，bucket={}, objectName={}, err={}", bucket, objectName, e.toString());
+        }
+        return CommonResponse.success(false);
+    }
+
+    @Override
+    public CommonResponse<Boolean> uploadChunk(String fileMd5, int chunk, byte[] bytes, String contentType) {
+        String prefix = fileMd5.charAt(0) + "/" + fileMd5.charAt(1) + "/";
+        String objectName = prefix + chunk;
+        String bucket = bucketVideos;
+        log.info("上传分片开始，bucket={}, objectName={}, size={}", bucket, objectName, (bytes == null ? 0 : bytes.length));
+        try {
+            ByteArrayInputStream input = new ByteArrayInputStream(bytes);
+            PutObjectArgs args = PutObjectArgs.builder()
+                    .bucket(bucket)
+                    .object(objectName)
+                    .stream(input, input.available(), -1)
+                    .contentType(StrUtil.isBlank(contentType) ? detectContentType(objectName) : contentType)
+                    .build();
+            minioClient.putObject(args);
+            log.info("上传分片成功，bucket={}, objectName={}", bucket, objectName);
+            return CommonResponse.success(true);
+        } catch (Exception e) {
+            log.error("上传分片失败，bucket={}, objectName={}", bucket, objectName, e);
+            throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, "分片上传失败");
+        }
+    }
+
+    @Override
+    public CommonResponse<FileUploadResultVo> mergeChunks(Long companyId, String fileMd5, String fileName, int chunkTotal, String mimetype, String fileExt) {
+        String prefix = fileMd5.charAt(0) + "/" + fileMd5.charAt(1) + "/";
+        String finalObject = prefix + fileMd5 + (StrUtil.isNotBlank(fileExt) ? ("." + fileExt) : "");
+        boolean isVideo = StrUtil.isNotBlank(mimetype) && mimetype.startsWith("video/");
+        String finalBucket = isVideo ? bucketVideos : bucketFiles;
+        log.info("开始合并分片，bucket={}, finalObject={}, chunkTotal={}", finalBucket, finalObject, chunkTotal);
+        try {
+            List<ComposeSource> sources = new ArrayList<>();
+            for (int i = 0; i < chunkTotal; i++) {
+                String part = prefix + i;
+                sources.add(ComposeSource.builder().bucket(finalBucket).object(part).build());
+            }
+            ComposeObjectArgs args = ComposeObjectArgs.builder()
+                    .bucket(finalBucket)
+                    .object(finalObject)
+                    .sources(sources)
+                    .build();
+            minioClient.composeObject(args);
+            log.info("合并分片成功，bucket={}, object={}", finalBucket, finalObject);
+            // 合并成功后清理所有分片
+            for (int i = 0; i < chunkTotal; i++) {
+                String part = prefix + i;
+                try {
+                    minioClient.removeObject(RemoveObjectArgs.builder().bucket(finalBucket).object(part).build());
+                    log.info("删除分片成功，bucket={}, object={}", finalBucket, part);
+                } catch (Exception ex) {
+                    log.warn("删除分片失败（忽略），bucket={}, object={}, err={}", finalBucket, part, ex.toString());
+                }
+            }
+        } catch (Exception e) {
+            log.error("合并分片失败，bucket={}, object={}", finalBucket, finalObject, e);
+            throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, "合并分片失败");
+        }
+        FileUploadDto dto = new FileUploadDto();
+        dto.setFilename(fileName);
+        dto.setContentType(mimetype);
+        dto.setFileType(isVideo ? "001002" : "001003");
+        FileUploadResultVo vo = null;
+        try {
+            MediaFiles media = currentProxy.addMediaFilesToDb(companyId, fileMd5, dto, finalBucket, finalObject);
+            vo = new FileUploadResultVo();
+            BeanUtils.copyProperties(media, vo);
+        } catch (MyBusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "保存合并后文件记录失败");
+        }
+        return CommonResponse.success(vo);
+    }
+    //endregion
 
     private String detectContentType(String objectName) {
         String lower = objectName.toLowerCase();
