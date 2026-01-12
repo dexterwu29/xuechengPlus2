@@ -29,10 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+
+import static com.atguigu.xcplus2.media.util.StorageUtils.detectContentType;
+import static com.atguigu.xcplus2.media.util.StorageUtils.getDateFolder;
 
 /**
  * @author 15858
@@ -59,7 +61,23 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
     @Value("${videoprocess.ffmpegpath}")
     private String ffmpegPath;
 
-    private static final java.util.concurrent.Semaphore MERGE_SEM = new java.util.concurrent.Semaphore(3);
+    @Value("${media.merge.semaphore:3}")
+    private int mergeSemaphore;
+    private java.util.concurrent.Semaphore MERGE_SEM;
+
+    @Value("${media.retry.max:5}")
+    private int retryMax;
+
+    @Value("${media.retry.initialDelayMs:1000}")
+    private long retryInitialDelayMs;
+
+    @Value("${media.retry.maxDelayMs:15000}")
+    private long retryMaxDelayMs;
+
+    @javax.annotation.PostConstruct
+    private void initSem() {
+        MERGE_SEM = new java.util.concurrent.Semaphore(mergeSemaphore);
+    }
 
     /**
      * 分页查询媒资文件
@@ -534,13 +552,12 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
     //endregion
 
     /**
-     * 判定是否为 SlowDown（503）并触发退避重试
+     * 判定是否可重试（SlowDown/503 或常见网络异常）
      * 步骤：
-     * 1）仅处理 ErrorResponseException
-     * 2）检查 S3 错误码是否 SlowDown 或 HTTP 状态为 503
-     * 3）返回布尔值用于重试逻辑判断
+     * 1）处理 ErrorResponseException（S3 SlowDown 或 HTTP 503）
+     * 2）处理 SocketTimeout/Connect/UnknownHost/InterruptedIO 等网络异常
      */
-    private boolean isSlowDown(Throwable e) {
+    private boolean isRetryable(Throwable e) {
         if (e instanceof ErrorResponseException) {
             ErrorResponseException ere = (ErrorResponseException) e;
             String code = ere.errorResponse().code();
@@ -554,30 +571,26 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             }
             return "SlowDown".equalsIgnoreCase(code) || http == 503;
         }
-        return false;
+        return (e instanceof java.net.SocketTimeoutException)
+                || (e instanceof java.net.ConnectException)
+                || (e instanceof java.net.UnknownHostException)
+                || (e instanceof java.io.InterruptedIOException);
     }
 
-    /**
-     * 通用重试封装（指数退避）
-     * 步骤：
-     * 1）最多重试 5 次，初始等待 1s，倍增至 15s 上限
-     * 2）仅当 isSlowDown 判定为 true 才退避重试
-     * 3）最终返回任务结果或抛出异常
-     */
     private <T> T retry(java.util.concurrent.Callable<T> task) throws Exception {
-        int max = 5;
-        long wait = 1000;
+        int max = retryMax;
+        long wait = retryInitialDelayMs;
         for (int i = 0; i < max; i++) {
             try {
                 return task.call();
             } catch (Exception e) {
-                if (!isSlowDown(e) || i == max - 1) throw e;
+                if (!isRetryable(e) || i == max - 1) throw e;
                 try {
                     Thread.sleep(wait);
                 } catch (InterruptedException ie) {
                     Thread.currentThread().interrupt();
                 }
-                wait = Math.min(wait * 2, 15000);
+                wait = Math.min(wait * 2, retryMaxDelayMs);
             }
         }
         return null;
@@ -693,56 +706,5 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         }
     }
 
-    /**
-     * 基于扩展名推断 Content-Type
-     * 步骤：
-     * 1）按常见图片/视频/文档后缀映射
-     * 2）未知类型返回 application/octet-stream
-     */
-    private String detectContentType(String objectName) {
-        String lower = objectName.toLowerCase();
-        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
-        if (lower.endsWith(".png")) return "image/png";
-        if (lower.endsWith(".gif")) return "image/gif";
-        if (lower.endsWith(".bmp")) return "image/bmp";
-        if (lower.endsWith(".webp")) return "image/webp";
-        if (lower.endsWith(".mp4")) return "video/mp4";
-        if (lower.endsWith(".avi")) return "video/x-msvideo";
-        if (lower.endsWith(".mov")) return "video/quicktime";
-        if (lower.endsWith(".mkv")) return "video/x-matroska";
-        if (lower.endsWith(".flv")) return "video/x-flv";
-        if (lower.endsWith(".pdf")) return "application/pdf";
-        if (lower.endsWith(".doc")) return "application/msword";
-        if (lower.endsWith(".docx")) return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        if (lower.endsWith(".xls")) return "application/vnd.ms-excel";
-        if (lower.endsWith(".xlsx")) return "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        if (lower.endsWith(".ppt")) return "application/vnd.ms-powerpoint";
-        if (lower.endsWith(".pptx")) return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
-        if (lower.endsWith(".txt")) return "text/plain";
-        return "application/octet-stream";
-    }
-
-    /**
-     * 生成日期目录
-     * 步骤：
-     * 1）格式化日期 yyyy-MM-dd
-     * 2）按 year/month/day 选项拼接目录
-     * 3）返回形如 年/月/日/ 的前缀
-     */
-    private String getDateFolder(Date date, boolean year, boolean month, boolean day) {
-        // 依日期生成目录：年/月/日/
-        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
-        String[] arr = sdf.format(date).split("-");
-        StringBuilder sb = new StringBuilder();
-        if (year) {
-            sb.append(arr[0]).append("/");
-        }
-        if (month) {
-            sb.append(arr[1]).append("/");
-        }
-        if (day) {
-            sb.append(arr[2]).append("/");
-        }
-        return sb.toString();
-    }
+    // detectContentType 与 getDateFolder 已抽到 StorageUtils
 }

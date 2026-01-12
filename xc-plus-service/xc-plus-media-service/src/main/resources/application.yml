@@ -5,3 +5,11 @@ spring:
       max-file-size: 1GB
       max-request-size: 1GB
       file-size-threshold: 2MB
+
+media:
+  merge:
+    semaphore: 3
+  retry:
+    max: 5
+    initialDelayMs: 1000
+    maxDelayMs: 15000
