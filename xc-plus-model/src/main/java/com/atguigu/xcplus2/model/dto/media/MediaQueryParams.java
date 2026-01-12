@@ -18,4 +18,10 @@ public class MediaQueryParams {
 
     @ApiModelProperty("审核状态")
     private String auditStatus;
+
+    @ApiModelProperty("排序字段：filename 或 createDate")
+    private String sortBy;
+
+    @ApiModelProperty("排序方向：asc 或 desc")
+    private String sortOrder;
 }
