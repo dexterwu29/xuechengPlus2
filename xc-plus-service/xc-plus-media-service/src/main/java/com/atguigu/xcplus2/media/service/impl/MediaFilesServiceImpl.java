@@ -215,6 +215,7 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
                 ? "001001" : "001003";
         uploadDto.setFileType(nonVideoType);
         uploadDto.setContentType(detectedContentType);
+        uploadDto.setFileSize((long) (bytes == null ? 0 : bytes.length));
         MediaFiles mediaFiles = currentProxy.addMediaFilesToDb(companyId, fileId, uploadDto, chosenBucket, objectName);
         // 5) 组装并返回上传结果
         FileUploadResultVo vo = new FileUploadResultVo();
@@ -581,6 +582,12 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             finalIsVideo = isVideo;
         }
         dto.setFileType(finalIsVideo ? "001002" : "001003");
+        try {
+            StatObjectResponse finalStat = minioClient.statObject(StatObjectArgs.builder().bucket(finalBucket).object(finalObject).build());
+            dto.setFileSize(finalStat != null ? finalStat.size() : 0L);
+        } catch (Exception e) {
+            dto.setFileSize(0L);
+        }
         FileUploadResultVo vo = null;
         try {
             MediaFiles media = currentProxy.addMediaFilesToDb(companyId, fileMd5, dto, finalBucket, finalObject);

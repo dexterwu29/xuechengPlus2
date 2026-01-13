@@ -50,9 +50,10 @@ public class MediaFilesController {
         try {
             // 调用service 前端传入的都不可信！
             return mediaFileService.uploadFile(companyId, dto, upload.getBytes(), folder, objectName);
+        } catch (MyBusinessException e) {
+            throw e;
         } catch (Exception e) {
-            // 抛出异常
-            throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, "文件上传失败");
+            throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, e.getMessage() == null ? "文件上传失败" : e.getMessage());
         }
     }
 }
