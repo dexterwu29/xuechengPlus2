@@ -9,6 +9,7 @@ import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.common.result.CommonResponse;
 import com.atguigu.xcplus2.media.mapper.MediaFilesMapper;
 import com.atguigu.xcplus2.media.service.MediaFilesService;
+import com.atguigu.xcplus2.media.util.StorageUtils;
 import com.atguigu.xcplus2.model.dto.media.FileUploadDto;
 import com.atguigu.xcplus2.model.dto.media.MediaQueryParams;
 import com.atguigu.xcplus2.model.entity.media.MediaFiles;
@@ -29,12 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 
-import static com.atguigu.xcplus2.media.util.StorageUtils.detectContentType;
-import static com.atguigu.xcplus2.media.util.StorageUtils.getDateFolder;
+import static com.atguigu.xcplus2.media.util.StorageUtils.*;
 
 /**
  * @author 15858
@@ -144,47 +146,75 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         if (StrUtil.isBlank(filename)) {
             throw new MyBusinessException(ResultCodeEnum.PARAM_VALIDATION_FAILED, "文件名称不能为空");
         }
-        // fileType 三分支映射（图片/视频/其它），优先依据 contentType，其次扩展名兜底
-        String ct = uploadDto.getContentType();
-        if (StrUtil.isNotBlank(ct) && ct.startsWith("image/")) {
-            uploadDto.setFileType("001001");
-        } else if (StrUtil.isNotBlank(ct) && ct.startsWith("video/")) {
-            uploadDto.setFileType("001002");
-        } else {
-            String lower = filename.toLowerCase();
-            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".gif") || lower.endsWith(".bmp") || lower.endsWith(".webp")) {
-                uploadDto.setFileType("001001");
-            } else if (lower.endsWith(".mp4") || lower.endsWith(".avi") || lower.endsWith(".mov") || lower.endsWith(".mkv") || lower.endsWith(".flv")) {
-                uploadDto.setFileType("001002");
-            } else {
-                uploadDto.setFileType("001003");
+        // 2）ffprobe 前置判定：若为视频，拒绝直传，要求走分片上传
+        boolean isVideo = false;
+        try {
+            Path tmp = Files.createTempFile("upload_probe_", ".bin");
+            Files.write(tmp, bytes);
+            isVideo = ffprobeIsVideo(tmp.toAbsolutePath().toString());
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (Exception ignore) {
             }
+            if (isVideo) {
+                log.info("ffprobe 判定为视频，拒绝直传");
+            }
+        } catch (Exception e) {
+            log.warn("视频判定失败，ffprobe 执行异常，err={}", e.toString());
+        }
+        if (!isVideo) {
+            String lowerName = filename.toLowerCase();
+            String ct = uploadDto.getContentType();
+            boolean byExt = lowerName.endsWith(".mp4") || lowerName.endsWith(".avi") || lowerName.endsWith(".mov") || lowerName.endsWith(".mkv") || lowerName.endsWith(".flv");
+            boolean byCt = StrUtil.isNotBlank(ct) && ct.startsWith("video/");
+            isVideo = byExt || byCt;
+            if (isVideo) {
+                log.info("扩展名/Content-Type 判定为视频，拒绝直传");
+            }
+        }
+        if (isVideo) {
+            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "视频文件必须使用分片上传接口");
         }
         // 2) 生成文件唯一标识（md5），先检查数据库去重
         String fileId = DigestUtil.md5Hex(bytes);
         MediaFiles existed = this.getById(fileId);
         if (existed != null) {
-            FileUploadResultVo vo = new FileUploadResultVo();
-            // 使用旧数据
-            BeanUtils.copyProperties(existed, vo);
-            log.info("检测到重复文件，跳过命名、上传与落表，fileId={}, url={}", existed.getId(), existed.getUrl());
-            return vo;
+            boolean objectExists = false;
+            try {
+                StatObjectResponse stat = statWithRetry(StatObjectArgs.builder().bucket(existed.getBucket()).object(existed.getFilePath()).build());
+                objectExists = stat != null;
+            } catch (Exception e) {
+                log.warn("对象检查失败，err={}", e.toString());
+            }
+            if (objectExists) {
+                FileUploadResultVo vo = new FileUploadResultVo();
+                BeanUtils.copyProperties(existed, vo);
+                log.info("检测到重复文件且对象仍存在，直接返回，fileId={}, url={}", existed.getId(), existed.getUrl());
+                return vo;
+            } else {
+                log.info("检测到重复文件但对象缺失，将重新上传并更新数据库，fileId={}", existed.getId());
+            }
         }
-        // 2.1) 处理对象名与目录（仅在非重复时执行），非视频走 年/月/日/md5.ext
+        // 2.1）非视频：构建对象名 年/月/日/md5.ext（若无扩展名则依据文件头补齐）
         String ext = filename.contains(".") ? filename.substring(filename.lastIndexOf(".")) : "";
+        if (StrUtil.isBlank(ext)) {
+            String ctByBytes = StorageUtils.detectContentTypeByBytes(bytes);
+            String chooseExt = StorageUtils.chooseExtByContentType(ctByBytes);
+            ext = StrUtil.isBlank(chooseExt) ? "" : chooseExt;
+        }
         String dateFolder = getDateFolder(new Date(), true, true, true);
         objectName = dateFolder + fileId + ext;
-
-        // 2.2) 视频类型必须走分片上传到 video 桶，拒绝直传，防止绕过前端污染数据源
-        if ("001002".equals(uploadDto.getFileType())) {
-            throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "视频文件必须使用分片上传接口：/media/upload/checkfile、/checkchunk、/uploadchunk、/mergechunks");
-        }
 
         // 3) 上传到 MinIO：图片/文档进入 files 桶
         String chosenBucket = bucketFiles;
         log.info("开始写入MinIO，bucket={}, objectName={}", chosenBucket, objectName);
         addMediaFilesToMinIO(bytes, chosenBucket, objectName);
-        // 4) 通过代理对象写入数据库（确保事务）
+        // 4) 通过代理对象写入数据库（确保事务），文件类型以服务端检测为准
+        String detectedContentType = detectContentType(objectName);
+        String nonVideoType = detectedContentType.startsWith("image/")
+                ? "001001" : "001003";
+        uploadDto.setFileType(nonVideoType);
+        uploadDto.setContentType(detectedContentType);
         MediaFiles mediaFiles = currentProxy.addMediaFilesToDb(companyId, fileId, uploadDto, chosenBucket, objectName);
         // 5) 组装并返回上传结果
         FileUploadResultVo vo = new FileUploadResultVo();
@@ -209,9 +239,12 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             if (bytes == null || bytes.length == 0) {
                 throw new MyBusinessException(ResultCodeEnum.PARAM_VALIDATION_FAILED, "上传文件内容为空");
             }
+            // 不再自动检查或创建桶，避免非法桶名造成资源消耗
             ByteArrayInputStream input = new ByteArrayInputStream(bytes);
-            // 2) 推断 contentType
-            String contentType = detectContentType(objectName);
+            String contentType = com.atguigu.xcplus2.media.util.StorageUtils.detectContentType(objectName);
+            if ("application/octet-stream".equals(contentType)) {
+                contentType = detectContentTypeByBytes(bytes);
+            }
             // 3) 构造 PutObjectArgs
             PutObjectArgs args = PutObjectArgs.builder()
                     .bucket(bucket)
@@ -225,7 +258,7 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             log.info("写入MinIO成功，bucket={}, objectName={}", bucket, objectName);
         } catch (Exception e) {
             // 6) 异常抛 INTERNAL_SERVER_ERROR
-            log.error("MinIO上传失败，bucket={}, objectName={}", bucket, objectName, e);
+            log.error("MinIO上传失败，bucket={}, objectName={}, err={}", bucket, objectName, e.toString());
             throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, "文件上传失败");
         }
     }
@@ -263,7 +296,18 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             }
             log.info("数据库新增成功，fileId={}, url={}", mediaFiles.getId(), mediaFiles.getUrl());
         } else {
-            log.info("数据库记录已存在，fileId={}", mediaFiles.getId());
+            // 记录已存在但可能对象缺失或路径变化，执行更新
+            mediaFiles.setBucket(bucket);
+            mediaFiles.setUrl("/" + bucket + "/" + objectName);
+            mediaFiles.setFilePath(objectName);
+            mediaFiles.setStatus("1");
+            mediaFiles.setFileSize(uploadDto.getFileSize());
+            mediaFiles.setUsername("system");
+            int updated = baseMapper.updateById(mediaFiles);
+            if (updated <= 0) {
+                throw new MyBusinessException(ResultCodeEnum.DATABASE_ERROR, "更新文件信息失败");
+            }
+            log.info("数据库记录已更新，fileId={}, url={}", mediaFiles.getId(), mediaFiles.getUrl());
         }
         return mediaFiles;
     }
@@ -571,8 +615,7 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
             }
             return "SlowDown".equalsIgnoreCase(code) || http == 503;
         }
-        return (e instanceof java.net.SocketTimeoutException)
-                || (e instanceof java.net.ConnectException)
+        return (e instanceof java.net.ConnectException)
                 || (e instanceof java.net.UnknownHostException)
                 || (e instanceof java.io.InterruptedIOException);
     }
@@ -686,21 +729,45 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         }
         try {
             ProcessBuilder pb = new ProcessBuilder(probe, "-v", "error",
-                    "-select_streams", "v:0",
-                    "-show_entries", "stream=codec_type",
+                    "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,nb_frames",
                     "-of", "default=nw=1", url);
             pb.redirectErrorStream(true);
             Process p = pb.start();
             java.io.BufferedReader br = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()));
             String line;
-            boolean isVideo = false;
+            boolean hasVideoStream = false;
+            String codecName = null;
+            String formatName = null;
+            long nbFrames = 0;
+            double duration = 0.0;
             while ((line = br.readLine()) != null) {
-                if (line.contains("codec_type=video")) {
-                    isVideo = true;
+                if (line.startsWith("codec_type=")) {
+                    String v = line.substring("codec_type=".length()).trim();
+                    if ("video".equalsIgnoreCase(v)) hasVideoStream = true;
+                } else if (line.startsWith("codec_name=")) {
+                    codecName = line.substring("codec_name=".length()).trim().toLowerCase();
+                } else if (line.startsWith("format_name=")) {
+                    formatName = line.substring("format_name=".length()).trim().toLowerCase();
+                } else if (line.startsWith("nb_frames=")) {
+                    String v = line.substring("nb_frames=".length()).trim();
+                    try {
+                        nbFrames = Long.parseLong(v);
+                    } catch (Exception ignore) {
+                    }
+                } else if (line.startsWith("duration=")) {
+                    String v = line.substring("duration=".length()).trim();
+                    try {
+                        duration = Double.parseDouble(v);
+                    } catch (Exception ignore) {
+                    }
                 }
             }
             p.waitFor();
-            return isVideo;
+            boolean imageCodec = "png".equals(codecName) || "mjpeg".equals(codecName) || "gif".equals(codecName) || "webp".equals(codecName);
+            boolean imageFormat = formatName != null && (formatName.contains("image") || formatName.contains("png") || formatName.contains("jpeg") || formatName.contains("gif") || formatName.contains("webp"));
+            boolean hasDuration = duration > 0.5;
+            boolean hasMultiFrames = nbFrames > 1;
+            return hasVideoStream && !imageCodec && !imageFormat && (hasDuration || hasMultiFrames);
         } catch (Exception e) {
             return false;
         }

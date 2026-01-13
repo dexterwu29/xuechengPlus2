@@ -45,9 +45,10 @@ public class MediaFilesController {
         Long companyId = 1232141425L;
         FileUploadDto dto = new FileUploadDto();
         dto.setFilename(upload.getOriginalFilename());
-        dto.setContentType(upload.getContentType());
+        dto.setContentType(upload.getContentType()); // 获取文件类型，由服务器二次校验
         dto.setFileSize(upload.getSize());
         try {
+            // 调用service 前端传入的都不可信！
             return mediaFileService.uploadFile(companyId, dto, upload.getBytes(), folder, objectName);
         } catch (Exception e) {
             // 抛出异常

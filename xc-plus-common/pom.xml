@@ -41,9 +41,23 @@
             <artifactId>swagger-spring-boot-starter</artifactId>
         </dependency>
 
+        <!--
+            Hutool工具库依赖配置
+            提供丰富的Java工具类集合，包括日期处理、加密解密、文件操作等实用工具
+        -->
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>
+        </dependency>
+
+        <!--
+            FastJSON依赖配置
+            阿里巴巴开源的高性能JSON解析器，用于对象与JSON字符串之间的相互转换
+        -->
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>fastjson</artifactId>
+            <version>1.2.75</version>
         </dependency>
 
         <dependency>
