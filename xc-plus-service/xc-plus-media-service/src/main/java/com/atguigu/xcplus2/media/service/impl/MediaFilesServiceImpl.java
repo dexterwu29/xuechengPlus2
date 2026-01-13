@@ -175,25 +175,18 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         if (isVideo) {
             throw new MyBusinessException(ResultCodeEnum.OPERATION_NOT_ALLOWED, "视频文件必须使用分片上传接口");
         }
-        // 2) 生成文件唯一标识（md5），先检查数据库去重
+        // 2) 生成文件唯一标识（md5），数据库+MinIO 双重去重
         String fileId = DigestUtil.md5Hex(bytes);
-        MediaFiles existed = this.getById(fileId);
-        if (existed != null) {
-            boolean objectExists = false;
-            try {
-                StatObjectResponse stat = statWithRetry(StatObjectArgs.builder().bucket(existed.getBucket()).object(existed.getFilePath()).build());
-                objectExists = stat != null;
-            } catch (Exception e) {
-                log.warn("对象检查失败，err={}", e.toString());
-            }
-            if (objectExists) {
-                FileUploadResultVo vo = new FileUploadResultVo();
-                BeanUtils.copyProperties(existed, vo);
-                log.info("检测到重复文件且对象仍存在，直接返回，fileId={}, url={}", existed.getId(), existed.getUrl());
-                return vo;
-            } else {
-                log.info("检测到重复文件但对象缺失，将重新上传并更新数据库，fileId={}", existed.getId());
-            }
+        if (checkFileExists(fileId)) {
+            // 存在则直接返回旧记录
+            MediaFiles existed = this.getById(fileId);
+            FileUploadResultVo vo = new FileUploadResultVo();
+            BeanUtils.copyProperties(existed, vo);
+            log.info("检测到重复文件且对象仍存在，直接返回，fileId={}, url={}", existed.getId(), existed.getUrl());
+            return vo;
+        } else {
+            // 不存在，继续往下【构建目录和对象名and上传】的逻辑
+            log.info("文件不存在，进行上传处理，fileId={}", fileId);
         }
         // 2.1）非视频：构建对象名 年/月/日/md5.ext（若无扩展名则依据文件头补齐）
         String ext = filename.contains(".") ? filename.substring(filename.lastIndexOf(".")) : "";
@@ -215,7 +208,7 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
                 ? "001001" : "001003";
         uploadDto.setFileType(nonVideoType);
         uploadDto.setContentType(detectedContentType);
-        uploadDto.setFileSize((long) (bytes == null ? 0 : bytes.length));
+        uploadDto.setFileSize((long) bytes.length);
         MediaFiles mediaFiles = currentProxy.addMediaFilesToDb(companyId, fileId, uploadDto, chosenBucket, objectName);
         // 5) 组装并返回上传结果
         FileUploadResultVo vo = new FileUploadResultVo();
@@ -316,6 +309,33 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
     //region 分片上传服务
 
     /**
+     * 公共方法：根据文件唯一标识（md5）做数据库 + MinIO 双重去重
+     * 步骤：
+     * 1）按 fileId 查库获取记录
+     * 2）若存在则使用 statObject 检查 MinIO 中对象是否存在
+     * 3）两者都存在返回 true，否则返回 false
+     */
+    private boolean checkFileExists(String fileId) {
+        MediaFiles mediaFiles = this.getById(fileId);
+        if (mediaFiles != null) {
+            String bucket = mediaFiles.getBucket();
+            String filePath = mediaFiles.getFilePath();
+            try {
+                StatObjectArgs args = StatObjectArgs.builder().bucket(bucket).object(filePath).build();
+                StatObjectResponse stat = statWithRetry(args);
+                if (stat != null) {
+                    log.info("文件已存在于MinIO与数据库，fileId={}, bucket={}, filePath={}", fileId, bucket, filePath);
+                    return true;
+                }
+            } catch (Exception e) {
+                log.warn("MinIO查询失败或文件不存在，bucket={}, filePath={}, err={}", bucket, filePath, e.toString());
+            }
+        }
+        log.info("文件不存在，fileId={}", fileId);
+        return false;
+    }
+
+    /**
      * 检查最终文件是否存在（DB + MinIO）
      * 步骤：
      * 1）按 md5 查库获取 bucket/filePath
@@ -325,27 +345,8 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
     @Override
     public CommonResponse<Boolean> checkFile(String fileMd5) {
         log.info("检查文件存在性，fileMd5={}", fileMd5);
-        // 1）按 md5 查库获取 bucket/filePath
-        MediaFiles mediaFiles = this.getById(fileMd5);
-        if (mediaFiles != null) {
-            String bucket = mediaFiles.getBucket();
-            String filePath = mediaFiles.getFilePath();
-            try {
-                // 2）使用 statObject 检查对象存在性（避免读取内容）
-                StatObjectArgs args = StatObjectArgs.builder().bucket(bucket).object(filePath).build();
-                StatObjectResponse stat = statWithRetry(args);
-                if (stat != null) {
-                    // 3）两者都存在返回 true
-                    log.info("文件已存在于MinIO与数据库，fileMd5={}, bucket={}, filePath={}", fileMd5, bucket, filePath);
-                    return CommonResponse.success(true);
-                }
-            } catch (Exception e) {
-                log.warn("MinIO查询失败或文件不存在，bucket={}, filePath={}, err={}", bucket, filePath, e.toString());
-            }
-        }
-        // 4）否则返回 false
-        log.info("文件不存在，fileMd5={}", fileMd5);
-        return CommonResponse.success(false);
+        boolean exists = checkFileExists(fileMd5);
+        return CommonResponse.success(exists);
     }
 
     /**
