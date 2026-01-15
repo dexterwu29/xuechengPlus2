@@ -7,8 +7,10 @@ import com.atguigu.xcplus2.common.exception.ResultCodeEnum;
 import com.atguigu.xcplus2.common.page.PageParams;
 import com.atguigu.xcplus2.common.page.PageResult;
 import com.atguigu.xcplus2.common.result.CommonResponse;
+import com.atguigu.xcplus2.common.utilsByHM.Mp4VideoUtil;
 import com.atguigu.xcplus2.media.mapper.MediaFilesMapper;
 import com.atguigu.xcplus2.media.service.MediaFilesService;
+import com.atguigu.xcplus2.media.service.MediaProcessService;
 import com.atguigu.xcplus2.media.util.StorageUtils;
 import com.atguigu.xcplus2.model.dto.media.FileUploadDto;
 import com.atguigu.xcplus2.model.dto.media.MediaQueryParams;
@@ -50,6 +52,9 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
 
     @Resource
     private MinioClient minioClient;
+
+    @Resource
+    private MediaProcessService mediaProcessService;
 
     @Value("${minio.bucket.files}")
     private String bucketFiles;
@@ -564,6 +569,103 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
                     log.info("更正为非视频类型并迁移到文件桶，object={}", finalObject);
                 }
             }
+            if (probeVideo) {
+                // 步骤1: 构建视频文件的访问URL，用于后续的详细probe分析
+                String sourceUrl = "/" + finalBucket + "/" + finalObject;
+                log.info("开始视频处理判定，fileId={}, sourceUrl={}", fileMd5, sourceUrl);
+
+                try {
+                    // 步骤2: 获取MinIO预签名URL，用于ffprobe进行流式分析（避免下载到本地）
+                    // 注意：复用之前定义的presignedUrl变量，避免变量名冲突
+                    String videoProbeUrl = minioClient.getPresignedObjectUrl(
+                            GetPresignedObjectUrlArgs.builder().method(Method.GET).bucket(finalBucket).object(finalObject).build()
+                    );
+                    log.debug("获取视频probe预签名URL成功，fileId={}", fileMd5);
+
+                    // 步骤3: 使用增强的Mp4VideoUtil进行详细的视频格式分析
+                    // 提取容器格式、视频编码、音频编码、时长、帧数等关键信息
+                    Mp4VideoUtil.VideoProbeResult probeResult = Mp4VideoUtil.probe(videoProbeUrl);
+
+                    if (probeResult.isOk()) {
+                        // 步骤4: 解析probe结果，初始化处理标志
+                        boolean needRemux = false;  // 是否需要重封装（容器转换）
+                        boolean needTranscode = false;  // 是否需要转码（编码转换）
+
+                        String container = probeResult.getContainer();
+                        String videoCodec = probeResult.getVideoCodec();
+                        String audioCodec = probeResult.getAudioCodec();
+
+                        log.info("视频probe分析完成，fileId={}, container={}, videoCodec={}, audioCodec={}, duration={}, frames={}",
+                                fileMd5, container, videoCodec, audioCodec, probeResult.getDuration(), probeResult.getFrames());
+
+                        // 步骤5: 判定矩阵 - 容器格式检查
+                        // 目标：必须是MP4容器，否则需要重封装
+                        if (container == null || !container.toLowerCase().contains("mp4")) {
+                            needRemux = true;
+                            log.info("容器格式不合规，需要重封装，fileId={}, container={}", fileMd5, container);
+                        }
+
+                        // 步骤6: 判定矩阵 - 视频编码检查
+                        // 目标：支持H264/AVC/MPEG4编码，否则需要转码
+                        if (videoCodec == null || !isTargetVideoCodec(videoCodec)) {
+                            needTranscode = true;
+                            log.info("视频编码不合规，需要转码，fileId={}, videoCodec={}", fileMd5, videoCodec);
+                        }
+
+                        // 步骤7: 判定矩阵 - 音频编码检查
+                        // 目标：支持AAC/MP3编码，否则需要转码
+                        if (audioCodec == null || !isTargetAudioCodec(audioCodec)) {
+                            needTranscode = true;
+                            log.info("音频编码不合规，需要转码，fileId={}, audioCodec={}", fileMd5, audioCodec);
+                        }
+
+                        // 步骤8: 根据判定结果决定是否需要入队处理
+                        if (needRemux || needTranscode) {
+                            // 确定任务类型：转码优先于重封装（因为转码会同时处理容器和编码）
+                            com.atguigu.xcplus2.model.enums.MediaProcessTaskType taskType =
+                                    needTranscode ? com.atguigu.xcplus2.model.enums.MediaProcessTaskType.FULL_TRANSCODE
+                                            : com.atguigu.xcplus2.model.enums.MediaProcessTaskType.CONTAINER_REMUX;
+
+                            // 构建probe摘要信息，用于后续处理参考和问题排查
+                            String probeSummary = String.format("container:%s,video:%s,audio:%s,duration:%s,frames:%s",
+                                    container, videoCodec, audioCodec, probeResult.getDuration(), probeResult.getFrames());
+
+                            // 步骤9: 创建视频处理任务，入队等待后台处理
+                            boolean taskCreated = mediaProcessService.createVideoProcessTask(
+                                    fileMd5, fileName, finalBucket, finalObject, taskType, probeSummary);
+
+                            if (taskCreated) {
+                                log.info("✅ 视频处理任务入队成功，fileId={}, taskType={}, needRemux={}, needTranscode={}, probeSummary={}",
+                                        fileMd5, taskType.getDescription(), needRemux, needTranscode, probeSummary);
+                            } else {
+                                // 任务可能已存在，记录警告但不影响流程
+                                log.warn("⚠️ 视频处理任务创建失败或已存在，fileId={}, taskType={}", fileMd5, taskType.getDescription());
+                            }
+                        } else {
+                            // 视频格式完全合规，无需任何处理
+                            log.info("✅ 视频格式完全合规，无需处理，fileId={}, container={}, videoCodec={}, audioCodec={}",
+                                    fileMd5, container, videoCodec, audioCodec);
+                        }
+                    } else {
+                        // probe分析失败，记录详细错误信息
+                        log.error("❌ 视频probe分析失败，fileId={}, err={}", fileMd5, probeResult.getErrMsg());
+                        // 可以考虑抛出业务异常，让上层决定是否重试
+                        throw new MyBusinessException(
+                                ResultCodeEnum.INTERNAL_SERVER_ERROR,
+                                "视频格式分析失败: " + probeResult.getErrMsg());
+                    }
+                } catch (MyBusinessException e) {
+                    // 业务异常直接重新抛出
+                    log.error("❌ 视频处理判定业务异常，fileId={}, err={}", fileMd5, e.getMessage());
+                    throw e;
+                } catch (Exception e) {
+                    // 系统异常记录日志并抛出业务异常
+                    log.error("❌ 视频处理判定系统异常，fileId={}, err={}", fileMd5, e.getMessage(), e);
+                    throw new MyBusinessException(
+                            ResultCodeEnum.INTERNAL_SERVER_ERROR,
+                            "视频处理判定异常: " + e.getMessage());
+                }
+            }
         } catch (Exception e) {
             log.error("合并分片失败，bucket={}, object={}", finalBucket, finalObject, e);
             throw new MyBusinessException(ResultCodeEnum.INTERNAL_SERVER_ERROR, "合并分片失败");
@@ -602,6 +704,57 @@ public class MediaFilesServiceImpl extends ServiceImpl<MediaFilesMapper, MediaFi
         return CommonResponse.success(vo);
     }
     //endregion
+
+    /**
+     * 检查视频编码是否为目标格式
+     *
+     * @param codec 视频编码名称（如：h264, avc, mpeg4等）
+     * @return true-是目标编码，false-不是目标编码
+     */
+    private boolean isTargetVideoCodec(String codec) {
+        // 步骤1: 参数校验，空值直接返回false
+        if (StrUtil.isBlank(codec)) {
+            log.debug("视频编码为空，判定为不合规");
+            return false;
+        }
+
+        // 步骤2: 标准化处理，转换为小写进行比较
+        String normalized = codec.toLowerCase();
+
+        // 步骤3: 目标编码列表匹配
+        // H264: 最主流的视频编码格式，兼容性最好
+        // AVC: H264的另一个名称
+        // MPEG4: 较老但仍然广泛支持的编码格式
+        boolean isTarget = normalized.equals("h264") || normalized.equals("avc") || normalized.equals("mpeg4");
+
+        log.debug("视频编码检查结果，codec={}, normalized={}, isTarget={}", codec, normalized, isTarget);
+        return isTarget;
+    }
+
+    /**
+     * 检查音频编码是否为目标格式
+     *
+     * @param codec 音频编码名称（如：aac, mp3等）
+     * @return true-是目标编码，false-不是目标编码
+     */
+    private boolean isTargetAudioCodec(String codec) {
+        // 步骤1: 参数校验，空值直接返回false
+        if (StrUtil.isBlank(codec)) {
+            log.debug("音频编码为空，判定为不合规");
+            return false;
+        }
+
+        // 步骤2: 标准化处理，转换为小写进行比较
+        String normalized = codec.toLowerCase();
+
+        // 步骤3: 目标编码列表匹配
+        // AAC: 高质量音频编码，MP4标准音频格式
+        // MP3: 经典音频编码格式，兼容性极好
+        boolean isTarget = normalized.equals("aac") || normalized.equals("mp3");
+
+        log.debug("音频编码检查结果，codec={}, normalized={}, isTarget={}", codec, normalized, isTarget);
+        return isTarget;
+    }
 
     /**
      * 判定是否可重试（SlowDown/503 或常见网络异常）

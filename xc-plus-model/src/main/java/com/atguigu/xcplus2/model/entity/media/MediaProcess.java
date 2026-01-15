@@ -1,22 +1,20 @@
 package com.atguigu.xcplus2.model.entity.media;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableField;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableName;
-import java.io.Serializable;
-import java.time.LocalDateTime;
+import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
 
+import java.io.Serializable;
+import java.util.Date;
+
 /**
- * 
+ *
  * @TableName media_process
  */
-@TableName(value ="media_process")
+@TableName(value = "media_process")
 @Data
 public class MediaProcess implements Serializable {
     /**
-     * 
+     *
      */
     @TableId(type = IdType.AUTO)
     private Long id;
@@ -42,19 +40,26 @@ public class MediaProcess implements Serializable {
     private String filePath;
 
     /**
-     * 状态,1:未处理，2：处理成功  3处理失败
+     * 状态, 1:待处理, 4:处理中, 2:处理成功, 3:处理失败
+     * 对应MediaProcessStatus枚举：
+     * - PENDING(1): 待处理，可被抢占
+     * - PROCESSING(4): 处理中，任务被抢占，其他执行器不可触及
+     * - SUCCESS(2): 处理成功，任务完成，将迁移至历史记录
+     * - FAILED(3): 处理失败，任务失败，等待人工或后续重试
      */
     private String status;
 
     /**
-     * 上传时间
+     * 上传时间 - 插入时自动填充
      */
-    private LocalDateTime createDate;
+    @TableField(fill = FieldFill.INSERT)
+    private Date createDate;
 
     /**
-     * 完成时间
+     * 完成时间 - 更新时自动填充（特别是成功/失败状态时）
      */
-    private LocalDateTime finishDate;
+    @TableField(fill = FieldFill.UPDATE)
+    private Date finishDate;
 
     /**
      * 媒资文件访问地址

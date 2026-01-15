@@ -4,7 +4,7 @@ spring:
       enabled: true
       max-file-size: 1GB
       max-request-size: 1GB
-      file-size-threshold: 2MB
+      file-size-threshold: 2KB
 
 media:
   merge:
@@ -13,3 +13,34 @@ media:
     max: 5
     initialDelayMs: 1000
     maxDelayMs: 15000
+  process:
+    # 视频处理配置
+    video:
+      # 最大并发处理任务数
+      max-concurrent-tasks: 3
+      # 任务超时时间（分钟）
+      task-timeout-minutes: 30
+      # 重试次数
+      max-retries: 3
+      # ffmpeg路径
+      ffmpeg-path: ffmpeg
+      # ffprobe路径
+      ffprobe-path: ffprobe
+      # 输出目录
+      output-dir: /data/media/output
+      # 临时目录
+      temp-dir: /data/media/temp
+
+## XXL-Job配置
+#xxl:
+#  job:
+#    admin:
+#      addresses: http://192.168.0.106:18088/xxl-job-admin
+#    accessToken: default_token
+#    executor:
+#      app-name: media-process-service
+#      address:
+#      ip: 192.168.101.1
+#      port: 9999
+#      log-path: /data/applogs/xxl-job/jobhandler
+#      log-retention-days: 30
