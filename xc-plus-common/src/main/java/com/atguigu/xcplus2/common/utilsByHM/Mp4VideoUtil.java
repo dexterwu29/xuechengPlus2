@@ -20,6 +20,62 @@ public class Mp4VideoUtil extends VideoUtil {
         this.mp4folder_path = mp4folder_path;
     }
 
+    public static boolean remuxToMp4(String ffmpegPath, String input, String output) {
+        try {
+            List<String> cmd = new ArrayList<>();
+            cmd.add(ffmpegPath);
+            cmd.add("-y");
+            cmd.add("-i");
+            cmd.add(input);
+            cmd.add("-c");
+            cmd.add("copy");
+            cmd.add("-movflags");
+            cmd.add("+faststart");
+            cmd.add("-f");
+            cmd.add("mp4");
+            cmd.add(output);
+            ProcessBuilder builder = new ProcessBuilder(cmd);
+            builder.redirectErrorStream(true);
+            Process p = builder.start();
+            String out = waitFor(p);
+            File of = new File(output);
+            return of.exists() && of.length() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static boolean transcodeToMp4(String ffmpegPath, String input, String output) {
+        try {
+            List<String> cmd = new ArrayList<>();
+            cmd.add(ffmpegPath);
+            cmd.add("-y");
+            cmd.add("-i");
+            cmd.add(input);
+            cmd.add("-c:v");
+            cmd.add("libx264");
+            cmd.add("-preset");
+            cmd.add("veryfast");
+            cmd.add("-crf");
+            cmd.add("23");
+            cmd.add("-c:a");
+            cmd.add("aac");
+            cmd.add("-b:a");
+            cmd.add("128k");
+            cmd.add("-movflags");
+            cmd.add("+faststart");
+            cmd.add(output);
+            ProcessBuilder builder = new ProcessBuilder(cmd);
+            builder.redirectErrorStream(true);
+            Process p = builder.start();
+            String out = waitFor(p);
+            File of = new File(output);
+            return of.exists() && of.length() > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     //清除已生成的mp4
     private void clear_mp4(String mp4_path) {
         //删除原来已经生成的m3u8及ts文件
