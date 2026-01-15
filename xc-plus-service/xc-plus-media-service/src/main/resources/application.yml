@@ -32,15 +32,15 @@ media:
       temp-dir: /data/media/temp
 
 ## XXL-Job配置
-#xxl:
-#  job:
-#    admin:
-#      addresses: http://192.168.0.106:18088/xxl-job-admin
-#    accessToken: default_token
-#    executor:
-#      app-name: media-process-service
-#      address:
-#      ip: 192.168.101.1
-#      port: 9999
-#      log-path: /data/applogs/xxl-job/jobhandler
-#      log-retention-days: 30
+xxl:
+  job:
+    admin:
+      addresses: http://192.168.101.1:18088/xxl-job-admin
+    accessToken: default_token
+    executor:
+      appname: media-process-service
+      address:
+      ip:
+      port: 9995
+      logpath: /data/applogs/xxl-job/jobhandler
+      logretentiondays: 30

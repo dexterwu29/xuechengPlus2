@@ -55,9 +55,9 @@ public class MediaProcessHistory implements Serializable {
     private Date createDate;
 
     /**
-     * 完成时间 - 插入和更新时自动填充
+     * 完成时间 - 插入时自动填充
      */
-    @TableField(fill = FieldFill.INSERT_UPDATE)
+    @TableField(fill = FieldFill.INSERT)
     private Date finishDate;
 
     /**

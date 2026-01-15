@@ -20,11 +20,14 @@ public class MyMetaObjectHandler implements MetaObjectHandler {
         Date date = new Date();
         this.strictInsertFill(metaObject, "createDate", Date.class, date);
         this.strictInsertFill(metaObject, "changeDate", Date.class, date);
+        this.strictInsertFill(metaObject, "finishDate", Date.class, date);
     }
 
     @Override
     public void updateFill(MetaObject metaObject) {
         log.info("start update fill ....");
-        this.setFieldValByName("changeDate", new Date(), metaObject);
+        Date date = new Date();
+        this.setFieldValByName("changeDate", date, metaObject);
+        this.setFieldValByName("finishDate", date, metaObject);
     }
 }

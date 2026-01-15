@@ -241,28 +241,6 @@ public class SampleXxlJob {
     @XxlJob("testJob")
     public void testJob() throws Exception {
         System.out.println("testJob执行开始...");
-
-        String param = XxlJobHelper.getJobParam();
-        XxlJobHelper.log("testJob执行开始，参数: {}", param);
-
-        // 输出测试信息
-        XxlJobHelper.log("========== testJob 执行 ==========");
-        XxlJobHelper.log("当前时间: {}", new java.util.Date());
-        XxlJobHelper.log("执行器名称: {}", XxlJobHelper.getJobParam());
-        XxlJobHelper.log("任务ID: {}", XxlJobHelper.getJobId());
-        XxlJobHelper.log("任务参数: {}", param);
-        XxlJobHelper.log("分片索引: {}", XxlJobHelper.getShardIndex());
-        XxlJobHelper.log("分片总数: {}", XxlJobHelper.getShardTotal());
-        XxlJobHelper.log("========================================");
-
-        // 模拟一些处理逻辑
-        for (int i = 0; i < 3; i++) {
-            XxlJobHelper.log("处理步骤 {} - 时间: {}", i + 1, new java.util.Date());
-            Thread.sleep(1000);
-        }
-
-        XxlJobHelper.log("testJob执行成功完成！");
-        // default success
     }
 
     /**
