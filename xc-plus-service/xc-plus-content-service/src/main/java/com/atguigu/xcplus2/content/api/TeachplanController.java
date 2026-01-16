@@ -1,6 +1,7 @@
 package com.atguigu.xcplus2.content.api;
 
 import com.atguigu.xcplus2.content.service.TeachplanService;
+import com.atguigu.xcplus2.model.dto.content.TeachplanMediaBindDto;
 import com.atguigu.xcplus2.model.dto.content.TeachplanSaveDto;
 import com.atguigu.xcplus2.model.vo.content.TeachplanTreeVo;
 import io.swagger.annotations.Api;
@@ -47,5 +48,17 @@ public class TeachplanController {
     public void deleteTeachplan(@PathVariable Long id) {
         Long operatorId = 1232141425L; // 简单鉴权：模拟当前执行者ID
         teachplanService.deleteTeachplan(id, operatorId);
+    }
+
+    @ApiOperation(value = "课程计划和媒资信息绑定")
+    @PostMapping("/teachplan/association/media")
+    public void associationMedia(@RequestBody @Validated TeachplanMediaBindDto teachplanMediaBindDto) {
+        teachplanService.associationMedia(teachplanMediaBindDto);
+    }
+
+    @ApiOperation(value = "删除教学计划绑定的媒资")
+    @DeleteMapping("/teachplan/association/media/{teachplanId}/{mediaId}")
+    public void deleteMedia(@PathVariable Long teachplanId, @PathVariable String mediaId) {
+        teachplanService.deleteMedia(teachplanId, mediaId);
     }
 }

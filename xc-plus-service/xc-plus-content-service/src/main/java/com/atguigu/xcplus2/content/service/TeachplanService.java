@@ -1,5 +1,7 @@
 package com.atguigu.xcplus2.content.service;
 
+import com.atguigu.xcplus2.common.exception.MyBusinessException;
+import com.atguigu.xcplus2.model.dto.content.TeachplanMediaBindDto;
 import com.atguigu.xcplus2.model.dto.content.TeachplanSaveDto;
 import com.atguigu.xcplus2.model.entity.content.Teachplan;
 import com.atguigu.xcplus2.model.vo.content.TeachplanTreeVo;
@@ -50,4 +52,21 @@ public interface TeachplanService extends IService<Teachplan> {
      * @param operatorId 执行者ID（做简单鉴权）
      */
     void deleteTeachplan(Long id, Long operatorId);
+
+    /**
+     * 绑定媒资到教学计划
+     *
+     * @param dto 绑定信息，包含教学计划ID、媒资ID、文件名等
+     * @throws MyBusinessException 参数校验失败、教学计划不存在、层级不符合要求等
+     */
+    void associationMedia(TeachplanMediaBindDto dto);
+
+    /**
+     * 删除教学计划的媒资绑定
+     *
+     * @param teachplanId 教学计划ID，必须为正整数
+     * @param mediaId     媒资文件ID，不能为空
+     * @throws MyBusinessException 参数校验失败、教学计划不存在、绑定关系不存在等
+     */
+    void deleteMedia(Long teachplanId, String mediaId);
 }

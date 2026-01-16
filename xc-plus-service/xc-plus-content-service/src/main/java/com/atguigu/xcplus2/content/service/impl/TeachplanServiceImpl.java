@@ -7,6 +7,7 @@ import com.atguigu.xcplus2.content.mapper.CourseBaseMapper;
 import com.atguigu.xcplus2.content.mapper.TeachplanMapper;
 import com.atguigu.xcplus2.content.mapper.TeachplanMediaMapper;
 import com.atguigu.xcplus2.content.service.TeachplanService;
+import com.atguigu.xcplus2.model.dto.content.TeachplanMediaBindDto;
 import com.atguigu.xcplus2.model.dto.content.TeachplanSaveDto;
 import com.atguigu.xcplus2.model.entity.content.CourseBase;
 import com.atguigu.xcplus2.model.entity.content.Teachplan;
@@ -14,8 +15,10 @@ import com.atguigu.xcplus2.model.entity.content.TeachplanMedia;
 import com.atguigu.xcplus2.model.vo.content.TeachplanTreeVo;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.*;
@@ -26,6 +29,7 @@ import java.util.stream.Collectors;
  * @description 针对表【teachplan(课程计划)】的数据库操作Service实现
  * @createDate 2026-01-06 18:43:30
  */
+@Slf4j
 @Service
 public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan>
         implements TeachplanService {
@@ -323,5 +327,157 @@ public class TeachplanServiceImpl extends ServiceImpl<TeachplanMapper, Teachplan
             s.setOrderby(order++);
             baseMapper.updateById(s);
         }
+    }
+
+    // ==================== 公共方法 ====================
+
+    /**
+     * 校验并获取教学计划
+     *
+     * @param teachplanId 教学计划ID
+     * @return 教学计划对象
+     * @throws MyBusinessException 参数不合法或计划不存在
+     */
+    private Teachplan getAndValidateTeachplan(Long teachplanId) {
+        // 参数校验
+        if (teachplanId == null || teachplanId <= 0) {
+            log.warn("教学计划ID不合法: {}", teachplanId);
+            throw new MyBusinessException(
+                    ResultCodeEnum.PARAM_VALIDATION_FAILED,
+                    "教学计划ID不合法"
+            );
+        }
+
+        // 查询教学计划
+        Teachplan plan = this.getById(teachplanId);
+        if (plan == null) {
+            log.warn("教学计划不存在: {}", teachplanId);
+            throw new MyBusinessException(
+                    ResultCodeEnum.RESOURCE_NOT_FOUND,
+                    "教学计划不存在"
+            );
+        }
+
+        return plan;
+    }
+
+    /**
+     * 校验媒资ID
+     *
+     * @param mediaId 媒资ID
+     * @throws MyBusinessException 参数不合法
+     */
+    private void validateMediaId(String mediaId) {
+        if (StrUtil.isBlank(mediaId)) {
+            log.warn("媒资文件ID为空");
+            throw new MyBusinessException(
+                    ResultCodeEnum.PARAM_VALIDATION_FAILED,
+                    "媒资文件ID不能为空"
+            );
+        }
+    }
+
+    /**
+     * 删除教学计划的媒资绑定
+     *
+     * @param teachplanId 教学计划ID
+     * @param mediaId     媒资ID（可选，为null时删除所有绑定）
+     * @return 删除的记录数
+     */
+    private int deleteTeachplanMediaBinding(Long teachplanId, String mediaId) {
+        LambdaQueryWrapper<TeachplanMedia> wrapper = new LambdaQueryWrapper<TeachplanMedia>()
+                .eq(TeachplanMedia::getTeachplanId, teachplanId);
+
+        if (StrUtil.isNotBlank(mediaId)) {
+            wrapper.eq(TeachplanMedia::getMediaId, mediaId);
+        }
+
+        int count = teachplanMediaMapper.delete(wrapper);
+        log.debug("删除媒资绑定，teachplanId: {}, mediaId: {}, 删除数量: {}",
+                teachplanId, mediaId, count);
+
+        return count;
+    }
+
+    // ==================== 业务方法 ====================
+
+    /**
+     * 绑定媒资到教学计划
+     *
+     * @param dto 绑定信息
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void associationMedia(TeachplanMediaBindDto dto) {
+        log.info("开始绑定媒资，teachplanId: {}, mediaId: {}",
+                dto.getTeachplanId(), dto.getMediaId());
+
+        // 1. 校验并获取教学计划
+        Teachplan plan = getAndValidateTeachplan(dto.getTeachplanId());
+
+        // 2. 校验层级（业务特有逻辑）
+        if (plan.getGrade() == null || plan.getGrade() != 2) {
+            log.warn("教学计划层级不符合要求，teachplanId: {}, grade: {}",
+                    dto.getTeachplanId(), plan.getGrade());
+            throw new MyBusinessException(
+                    ResultCodeEnum.OPERATION_NOT_ALLOWED,
+                    "仅允许将媒资绑定到小节（层级2）"
+            );
+        }
+
+        // 3. 删除旧绑定
+        deleteTeachplanMediaBinding(dto.getTeachplanId(), null);
+
+        // 4. 新增绑定
+        TeachplanMedia entity = new TeachplanMedia();
+        BeanUtils.copyProperties(dto, entity);
+        entity.setCourseId(plan.getCourseId());
+        entity.setMediaFilename(dto.getFileName());
+        entity.setCreatePeople("system");
+
+        int rows = teachplanMediaMapper.insert(entity);
+        if (rows <= 0) {
+            log.error("绑定媒资失败，teachplanId: {}, mediaId: {}",
+                    dto.getTeachplanId(), dto.getMediaId());
+            throw new MyBusinessException(
+                    ResultCodeEnum.DATABASE_ERROR,
+                    "绑定媒资失败"
+            );
+        }
+
+        log.info("媒资绑定成功，teachplanId: {}, mediaId: {}",
+                dto.getTeachplanId(), dto.getMediaId());
+    }
+
+    /**
+     * 删除教学计划的媒资绑定
+     *
+     * @param teachplanId 教学计划ID
+     * @param mediaId     媒资文件ID
+     */
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void deleteMedia(Long teachplanId, String mediaId) {
+        log.info("开始删除媒资绑定，teachplanId: {}, mediaId: {}",
+                teachplanId, mediaId);
+
+        // 1. 校验参数
+        getAndValidateTeachplan(teachplanId);
+        validateMediaId(mediaId);
+
+        // 2. 删除绑定
+        int result = deleteTeachplanMediaBinding(teachplanId, mediaId);
+
+        if (result <= 0) {
+            log.warn("未找到媒资绑定关系，teachplanId: {}, mediaId: {}",
+                    teachplanId, mediaId);
+            throw new MyBusinessException(
+                    ResultCodeEnum.DATA_NOT_FOUND,
+                    "未找到对应的媒资绑定关系"
+            );
+        }
+
+        log.info("媒资绑定删除成功，teachplanId: {}, mediaId: {}, 删除数量: {}",
+                teachplanId, mediaId, result);
     }
 }
