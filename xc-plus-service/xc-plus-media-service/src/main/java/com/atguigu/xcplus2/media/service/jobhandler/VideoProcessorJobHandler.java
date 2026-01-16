@@ -285,6 +285,9 @@ public class VideoProcessorJobHandler {
                 // 步骤9: 更新MediaFiles表
                 updateMediaFiles(fileId, dstBucket, dstPath, stat.size());
 
+                // 步骤10: 清理原始文件（如果成功转换为MP4）
+                cleanupOriginalFile(srcBucket, srcPath, dstPath, fileId);
+
                 log.info("🎉 视频处理任务全部完成，fileId={}, finalSize={}bytes", fileId, stat.size());
 
             } finally {
@@ -536,6 +539,11 @@ public class VideoProcessorJobHandler {
 
     /**
      * 更新MediaFiles表记录
+     * <p>
+     * 业务逻辑：
+     * 1. 优先更新已存在的记录（正常上传流程）
+     * 2. 如果记录不存在，创建新记录（手动转码场景）
+     * 3. 确保转码后的MP4文件都能在系统中查询到
      *
      * @param fileId   文件ID
      * @param bucket   存储桶
@@ -548,24 +556,87 @@ public class VideoProcessorJobHandler {
                     fileId, bucket, filePath, fileSize);
 
             MediaFiles mediaFile = mediaFilesService.getById(fileId);
-            if (mediaFile != null) {
-                // 更新文件信息为处理后的MP4文件
-                mediaFile.setFilePath(filePath);
-                mediaFile.setUrl("/" + bucket + "/" + filePath);
-                mediaFile.setFileSize(fileSize);
 
-                boolean updated = mediaFilesService.updateById(mediaFile);
-                if (updated) {
-                    log.info("✅ MediaFiles记录更新成功，fileId={}, size={}bytes", fileId, fileSize);
-                } else {
-                    log.warn("⚠️ MediaFiles记录更新失败，fileId={}", fileId);
-                }
+            if (mediaFile != null) {
+                // 场景1: 记录存在 - 更新现有记录
+                updateExistingMediaFile(mediaFile, bucket, filePath, fileSize);
             } else {
-                log.warn("⚠️ MediaFiles记录不存在，fileId={}", fileId);
+                // 场景2: 记录不存在 - 创建新记录（手动转码MinIO中的文件）
+                createNewMediaFile(fileId, bucket, filePath, fileSize);
             }
 
         } catch (Exception e) {
             log.error("❌ 更新MediaFiles记录失败，fileId={}, err={}", fileId, e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 更新已存在的MediaFiles记录
+     *
+     * @param mediaFile 现有记录
+     * @param bucket    存储桶
+     * @param filePath  文件路径
+     * @param fileSize  文件大小
+     */
+    private void updateExistingMediaFile(MediaFiles mediaFile, String bucket, String filePath, long fileSize) {
+        try {
+            // 更新文件信息为处理后的MP4文件
+            mediaFile.setFilePath(filePath);
+            mediaFile.setUrl("/" + bucket + "/" + filePath);
+            mediaFile.setFileSize(fileSize);
+
+            boolean updated = mediaFilesService.updateById(mediaFile);
+            if (updated) {
+                log.info("✅ MediaFiles记录更新成功，fileId={}, size={}bytes", mediaFile.getId(), fileSize);
+            } else {
+                log.warn("⚠️ MediaFiles记录更新失败，fileId={}", mediaFile.getId());
+            }
+        } catch (Exception e) {
+            log.error("❌ 更新现有MediaFiles记录异常，fileId={}, err={}", mediaFile.getId(), e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 创建新的MediaFiles记录
+     * <p>
+     * 使用场景：
+     * 1. 手动触发MinIO中文件的转码
+     * 2. 数据库中没有对应的原始记录
+     * 3. 确保转码后的文件能够在系统中查询和使用
+     *
+     * @param fileId   文件ID
+     * @param bucket   存储桶
+     * @param filePath 文件路径
+     * @param fileSize 文件大小
+     */
+    private void createNewMediaFile(String fileId, String bucket, String filePath, long fileSize) {
+        try {
+            log.info("🆕 MediaFiles记录不存在，创建新记录，fileId={}, bucket={}, filePath={}",
+                    fileId, bucket, filePath);
+
+            MediaFiles newMediaFile = new MediaFiles();
+            // 重要：需要同时设置两个字段
+            newMediaFile.setId(fileId);                 // 主键ID
+            newMediaFile.setFileId(fileId);             // 文件ID字段 (修复SQL错误)
+            newMediaFile.setCompanyId(1232141425L);     // 默认公司ID
+            newMediaFile.setFilename(fileId + ".mp4");  // 使用文件ID作为文件名
+            newMediaFile.setFileType("001002");         // 文件类型：视频
+            newMediaFile.setTags("课程视频2");           // 标签
+            newMediaFile.setBucket(bucket);             // 存储桶
+            newMediaFile.setFilePath(filePath);         // 文件路径
+            newMediaFile.setUrl("/" + bucket + "/" + filePath); // 访问URL
+            newMediaFile.setFileSize(fileSize);         // 文件大小
+            newMediaFile.setAuditStatus("002002");      // 审核状态：002002-未审核
+            newMediaFile.setStatus("1");                // 状态：1-正常
+
+            boolean created = mediaFilesService.save(newMediaFile);
+            if (created) {
+                log.info("✅ MediaFiles记录创建成功，fileId={}, size={}bytes", fileId, fileSize);
+            } else {
+                log.warn("⚠️ MediaFiles记录创建失败，fileId={}", fileId);
+            }
+        } catch (Exception e) {
+            log.error("❌ 创建MediaFiles记录异常，fileId={}, err={}", fileId, e.getMessage(), e);
         }
     }
 
@@ -651,5 +722,121 @@ public class VideoProcessorJobHandler {
             log.warn("⚠️ 清理临时文件异常，fileId={}, path={}, err={}",
                     fileId, tempFile.getAbsolutePath(), e.getMessage());
         }
+    }
+
+    /**
+     * 清理原始文件
+     * <p>
+     * 业务逻辑：
+     * 1. 仅当原始文件是AVI格式且成功转换为MP4时才删除
+     * 2. 避免删除非AVI格式的原始文件
+     * 3. 删除失败不影响主流程，仅记录日志
+     * 4. 节省MinIO存储空间，只保留最终的MP4文件
+     *
+     * @param srcBucket 原始文件存储桶
+     * @param srcPath   原始文件路径
+     * @param dstPath   目标文件路径（MP4）
+     * @param fileId    文件ID（用于日志）
+     */
+    private void cleanupOriginalFile(String srcBucket, String srcPath, String dstPath, String fileId) {
+        // 检查是否应该清理原始文件
+        if (!shouldCleanupOriginalFile(srcPath, dstPath)) {
+            log.debug("🔍 跳过原始文件清理，fileId={}, src={}, dst={}", fileId, srcPath, dstPath);
+            return;
+        }
+
+        log.info("🗑️ 开始清理原始文件，fileId={}, src={}/{}, fileType={}",
+                fileId, srcBucket, srcPath, getFileExtension(srcPath));
+
+        try {
+            // 删除MinIO中的原始文件
+            minioClient.removeObject(
+                    RemoveObjectArgs.builder()
+                            .bucket(srcBucket)
+                            .object(srcPath)
+                            .build()
+            );
+
+            log.info("✅ 原始文件清理成功，fileId={}, deleted={}/{}, 保留MP4={}",
+                    fileId, srcBucket, srcPath, dstPath);
+
+        } catch (Exception e) {
+            // 删除失败不影响主流程，仅记录警告日志
+            log.warn("⚠️ 原始文件清理失败，fileId={}, src={}/{}, err={}",
+                    fileId, srcBucket, srcPath, e.getMessage());
+        }
+    }
+
+    /**
+     * 判断是否应该清理原始文件
+     * <p>
+     * 清理条件：
+     * 1. 原始文件必须是AVI格式
+     * 2. 目标文件必须是MP4格式
+     * 3. 两个文件不能是同一个文件
+     *
+     * @param srcPath 原始文件路径
+     * @param dstPath 目标文件路径
+     * @return true-应该清理，false-不应该清理
+     */
+    private boolean shouldCleanupOriginalFile(String srcPath, String dstPath) {
+        // 基本校验
+        if (StrUtil.isBlank(srcPath) || StrUtil.isBlank(dstPath)) {
+            return false;
+        }
+
+        // 不能是同一个文件
+        if (srcPath.equals(dstPath)) {
+            return false;
+        }
+
+        // 只有AVI转MP4才清理原始文件
+        boolean isAviFile = isAviFile(srcPath);
+        boolean isMp4File = isMp4File(dstPath);
+
+        log.debug("文件格式检查，srcPath={}, isAvi={}, dstPath={}, isMp4={}",
+                srcPath, isAviFile, dstPath, isMp4File);
+
+        return isAviFile && isMp4File;
+    }
+
+    /**
+     * 检查文件是否为AVI格式
+     *
+     * @param filePath 文件路径
+     * @return true-AVI格式，false-非AVI格式
+     */
+    private boolean isAviFile(String filePath) {
+        if (StrUtil.isBlank(filePath)) {
+            return false;
+        }
+        return filePath.toLowerCase().endsWith(".avi");
+    }
+
+    /**
+     * 检查文件是否为MP4格式
+     *
+     * @param filePath 文件路径
+     * @return true-MP4格式，false-非MP4格式
+     */
+    private boolean isMp4File(String filePath) {
+        if (StrUtil.isBlank(filePath)) {
+            return false;
+        }
+        return filePath.toLowerCase().endsWith(".mp4");
+    }
+
+    /**
+     * 获取文件扩展名
+     *
+     * @param filePath 文件路径
+     * @return 文件扩展名（包含点号），如：".avi", ".mp4"
+     */
+    private String getFileExtension(String filePath) {
+        if (StrUtil.isBlank(filePath)) {
+            return "";
+        }
+        int lastDotIndex = filePath.lastIndexOf('.');
+        return lastDotIndex >= 0 ? filePath.substring(lastDotIndex).toLowerCase() : "";
     }
 }
