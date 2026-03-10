@@ -1,0 +1,3 @@
+[submodule "xc-plus2-ui"]
+	path = xc-plus2-ui
+	url = https://github.com/dexterwu29/xuechengPlus2-ui.git
