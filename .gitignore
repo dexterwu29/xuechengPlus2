@@ -143,6 +143,13 @@ fabric.properties
 # Android studio 3.1+ serialized cache file
 .idea/caches/build_file_checksums.ser
 
+### 敏感配置 - 本地开发用，不提交到仓库 ###
+# Nacos 真实配置（含密钥），使用 nacos-1.4.1.example.sql 作为模板
+initSql/nacos-1.4.1.sql
+# XXL-Job 本地覆盖配置
+**/application-local.properties
+**/application-local.yml
+
 ### JetBrains template
 # Covers JetBrains IDEs: IntelliJ, RubyMine, PhpStorm, AppCode, PyCharm, CLion, Android Studio, WebStorm and Rider
 # Reference: https://intellij-support.jetbrains.com/hc/en-us/articles/206544839
@@ -222,3 +229,9 @@ fabric.properties
 # Android studio 3.1+ serialized cache file
 .idea/caches/build_file_checksums.ser
 
+### 敏感配置 - 本地开发用，不提交到仓库 ###
+# Nacos 真实配置（含密钥），使用 nacos-1.4.1.example.sql 作为模板
+initSql/nacos-1.4.1.sql
+# XXL-Job 本地覆盖配置
+**/application-local.properties
+**/application-local.yml
